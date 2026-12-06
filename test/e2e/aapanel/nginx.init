@@ -1,0 +1,28 @@
+#!/bin/sh
+# Stand-in for aaPanel's /etc/init.d/nginx (same verbs, same paths).
+BIN=/www/server/nginx/sbin/nginx
+CONF=/www/server/nginx/conf/nginx.conf
+PIDFILE=/www/server/nginx/logs/nginx.pid
+running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
+case "$1" in
+start)
+	running && { echo "nginx (pid $(cat $PIDFILE)) already running."; exit 0; }
+	$BIN -c $CONF ;;
+stop)
+	running && kill "$(cat "$PIDFILE")"
+	for _ in 1 2 3 4 5 6 7 8 9 10; do running || break; sleep 0.3; done
+	rm -f "$PIDFILE" ;;
+restart)
+	$BIN -t -c $CONF -q || exit 1
+	"$0" stop; "$0" start ;;
+reload)
+	$BIN -t -c $CONF -q || exit 1
+	kill -HUP "$(cat "$PIDFILE")" ;;
+configtest)
+	$BIN -t -c $CONF ;;
+status)
+	if running; then echo "nginx (pid $(cat $PIDFILE)) already running."; exit 0; fi
+	echo "nginx is stopped"; exit 3 ;;
+*)
+	echo "Usage: $0 {start|stop|restart|reload|configtest|status}"; exit 2 ;;
+esac
