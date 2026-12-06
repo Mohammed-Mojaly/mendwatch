@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { IconPlus, IconX } from '@/components/icons';
 import { Alert, Card, Checkbox, Field, PageHeader } from '@/components/ui';
 import { useT } from '@/i18n';
+import { translateError } from '@/i18n/errors';
 import { prettyDuration } from '@/lib/format';
 import { describeAction, describeCondition, describeTarget, metricLabel } from '@/lib/rules';
 import type { RuleDefinition, RuleRow, ScopeOption } from '@/types';
@@ -200,7 +201,7 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
             />
 
             <form onSubmit={submit} className="max-w-4xl space-y-6">
-                {errors.definition && <Alert tone="red">{errors.definition}</Alert>}
+                {errors.definition && <Alert tone="red">{translateError(errors.definition, t.locale)}</Alert>}
 
                 <Card title={t('rf.general')}>
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -593,7 +594,9 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
                     <Link href="/rules" className="btn btn-secondary">
                         {t('common.cancel')}
                     </Link>
-                    {errors.definition && <span className="text-sm text-red-600">{errors.definition}</span>}
+                    {errors.definition && (
+                        <span className="text-sm text-red-600">{translateError(errors.definition, t.locale)}</span>
+                    )}
                 </div>
             </form>
         </>

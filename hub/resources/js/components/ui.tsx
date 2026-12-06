@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
+import { translateError } from '@/i18n/errors';
 import type { Paginator } from '@/types';
 import { IconCheck, IconCopy, IconX } from './icons';
 
@@ -110,12 +111,13 @@ export function Field({
 }
 
 export function InputError({ message }: { message?: string }) {
+    const locale = useLocale();
     if (!message) {
         return null;
     }
     return (
         <p className="mt-1 text-xs font-medium text-red-600" role="alert">
-            {message}
+            {translateError(message, locale)}
         </p>
     );
 }

@@ -2,6 +2,7 @@ import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 import { Alert, Card, Checkbox, Field, PageHeader } from '@/components/ui';
 import { useT } from '@/i18n';
+import { translateError } from '@/i18n/errors';
 import { formatRelative } from '@/lib/format';
 import type { Channel } from '@/types';
 
@@ -103,7 +104,7 @@ export default function ChannelForm({ channel, chats }: Props) {
 
             <div className="grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-3">
                 <form onSubmit={submit} className="space-y-6 lg:col-span-2">
-                    {configError && <Alert tone="red">{configError}</Alert>}
+                    {configError && <Alert tone="red">{translateError(configError, t.locale)}</Alert>}
 
                     <Card>
                         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
