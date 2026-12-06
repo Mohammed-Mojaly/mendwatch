@@ -40,11 +40,11 @@ Open `https://<your domain>` and create the first admin. Without Docker, see [do
 In the dashboard choose **Servers → Add server**, then run the command it shows on the server as root:
 
 ```bash
-curl -fsSL https://github.com/Mohammed-Mojaly/mendwatch/releases/latest/download/install.sh \
-  | sudo sh -s -- --hub https://hub.example.com --token mwe_...
+curl -fsSL https://hub.example.com/agent/install.sh \
+  | sudo sh -s -- --hub https://hub.example.com --token mwe_... --download https://hub.example.com/agent
 ```
 
-The token works once and expires after an hour. The installer verifies the binary's SHA-256 checksum, installs a systemd unit and enrolls the agent. The server appears in the dashboard within seconds, with its services already discovered and the default rules applied.
+The hub serves the installer and the agent binaries itself, so servers never need access to the source repository. Add `--observe-only` to watch and alert without ever restarting anything on that server. The token works once and expires after an hour. The installer verifies the binary's SHA-256 checksum, installs a systemd unit and enrolls the agent. The server appears in the dashboard within seconds, with its services already discovered and the default rules applied.
 
 ### 3. Get alerts
 
@@ -64,7 +64,7 @@ mendwatch-agent enroll --hub URL --token T
 mendwatch-agent run                      service mode (started by systemd)
 ```
 
-Uninstall: `curl -fsSL .../install.sh | sudo sh -s -- --uninstall`.
+Uninstall: `curl -fsSL https://hub.example.com/agent/install.sh | sudo sh -s -- --uninstall`.
 
 ## Development
 

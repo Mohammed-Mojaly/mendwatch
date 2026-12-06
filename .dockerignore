@@ -11,3 +11,4 @@ hub/app
 agent/mendwatch-agent
 deploy/.env
 deploy/hub.env
+hub/storage/agent

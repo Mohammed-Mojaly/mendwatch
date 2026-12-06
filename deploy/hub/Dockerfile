@@ -19,12 +19,24 @@ COPY --from=assets /src/hub/public/build hub/public/build
 ARG VERSION=dev
 RUN cd hub && go build -trimpath -ldflags "-s -w" -o /out/app .
 
+FROM golang:1.27-alpine AS agent
+ENV CGO_ENABLED=0 GOWORK=off
+WORKDIR /src
+COPY pkg/ pkg/
+COPY agent/go.mod agent/go.sum agent/
+RUN cd agent && go mod download
+COPY agent/ agent/
+COPY scripts/ scripts/
+ARG VERSION=dev
+RUN sh scripts/build-agent.sh /out/agent "$VERSION"
+
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates tzdata \
 	&& addgroup -S mendwatch && adduser -S -G mendwatch -h /app mendwatch
 WORKDIR /app
 COPY --from=binary /out/app ./app
 COPY --from=assets /src/hub/public ./public
+COPY --from=agent /out/agent ./storage/agent
 COPY deploy/hub/entrypoint.sh /usr/local/bin/mendwatch-entrypoint
 RUN mkdir -p storage/app storage/framework storage/logs && chown -R mendwatch:mendwatch storage
 USER mendwatch

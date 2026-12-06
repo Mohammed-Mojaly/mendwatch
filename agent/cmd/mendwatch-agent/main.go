@@ -270,6 +270,7 @@ func cmdEnroll(args []string) error {
 	hub := fl.String("hub", "", "hub URL, e.g. https://hub.example.com")
 	token := fl.String("token", "", "one-time enrollment token")
 	insecure := fl.Bool("insecure", false, "allow plain http:// (local development only)")
+	observe := fl.Bool("observe-only", false, "watch and alert, never repair (stored in the config)")
 	path := fl.String("config", brand.ConfigFile, "config file to write")
 	fl.Parse(args)
 	if *hub == "" || *token == "" {
@@ -293,6 +294,9 @@ func cmdEnroll(args []string) error {
 		return err
 	}
 	cfg.HubURL, cfg.AgentID, cfg.Secret, cfg.Insecure = strings.TrimRight(*hub, "/"), resp.AgentID, resp.Secret, *insecure
+	if *observe {
+		cfg.ObserveOnly = true
+	}
 	if err := cfg.Save(*path); err != nil {
 		return fmt.Errorf("write %s: %w", *path, err)
 	}
@@ -329,8 +333,14 @@ func cmdRun(args []string) error {
 		return err
 	}
 
-	r := runner.Exec{}
+	var r runner.Runner = runner.Exec{}
+	if cfg.ObserveOnly {
+		// Second line of defence: the runner itself refuses anything that changes the system.
+		r = readOnly()
+		log.Info("observe-only mode: no repairs, no commands")
+	}
 	h := healer.New(clock.Real{}, r, queue, log, pol)
+	h.ObserveOnly = cfg.ObserveOnly
 	h.ActionsFile = filepath.Join(state, "actions.json")
 	if err := h.LoadActions(); err != nil {
 		log.Error("cannot read action history", "err", err)

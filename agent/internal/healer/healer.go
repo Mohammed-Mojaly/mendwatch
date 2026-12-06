@@ -51,6 +51,7 @@ const (
 	ReasonNotInInventory = "not_in_inventory"
 	ReasonUnsupported    = "unsupported_action"
 	ReasonDryRun         = "dry_run"
+	ReasonObserveOnly    = "observe_only"
 	ReasonActionFailed   = "action_failed"
 )
 
@@ -82,6 +83,8 @@ type Healer struct {
 	DryRun bool
 	// Settle is how long to wait after an action before re-checking health.
 	Settle time.Duration
+	// ObserveOnly refuses every repair and every manual command.
+	ObserveOnly bool
 	// ActionsFile, when set, persists the rate-limit history so the hourly
 	// limit also holds across agent restarts.
 	ActionsFile string
@@ -395,6 +398,9 @@ func (h *Healer) guard(id string, automatic bool, now time.Time) (detector.Servi
 	svc, ok := h.byID[id]
 	if !ok {
 		return svc, ReasonNotInInventory
+	}
+	if h.ObserveOnly {
+		return svc, ReasonObserveOnly
 	}
 	if svc.Protected {
 		return svc, ReasonProtected

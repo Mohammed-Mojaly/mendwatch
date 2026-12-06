@@ -10,7 +10,6 @@ import (
 
 	"app/actions"
 	"app/models"
-	"app/services"
 )
 
 type SettingsInput struct {
@@ -37,7 +36,7 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Settings/Edit", inertia.Props{"settings": s, "release_url": services.From(r).AgentReleaseURL})
+	return inertia.Render("Settings/Edit", inertia.Props{"settings": s, "release_url": actions.AgentDownloadURL(r, s)})
 }
 
 func Update(r *web.Request) *web.Response {

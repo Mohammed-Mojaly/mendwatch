@@ -21,7 +21,10 @@ type Config struct {
 	Insecure    bool     `yaml:"insecure,omitempty"`
 	StateDir    string   `yaml:"state_dir,omitempty"`
 	CustomUnits []string `yaml:"custom_units,omitempty"`
-	LogLevel    string   `yaml:"log_level,omitempty"`
+	// ObserveOnly makes the agent watch and report but never restart, reload or
+	// run a command from the hub. Set on the server itself, so the hub cannot lift it.
+	ObserveOnly bool   `yaml:"observe_only,omitempty"`
+	LogLevel    string `yaml:"log_level,omitempty"`
 }
 
 // Load reads a config file.

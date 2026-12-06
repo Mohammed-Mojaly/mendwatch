@@ -264,12 +264,22 @@ func logErr(ctx context.Context, msg string, err error) {
 	}
 }
 
+// AgentDownloadURL is where servers fetch the installer and agent binaries:
+// the hub itself unless MENDWATCH_AGENT_RELEASE_URL points elsewhere.
+func AgentDownloadURL(ctx context.Context, settings Settings) string {
+	if release := strings.TrimRight(services.From(ctx).AgentReleaseURL, "/"); release != "" {
+		return release
+	}
+	return settings.HubURL + "/agent"
+}
+
 // InstallCommand is the one-line agent install command for an enrollment token.
 func InstallCommand(ctx context.Context, settings Settings, token string) string {
-	release := strings.TrimRight(services.From(ctx).AgentReleaseURL, "/")
+	base := AgentDownloadURL(ctx, settings)
 	flags := ""
 	if strings.HasPrefix(settings.HubURL, "http://") {
 		flags = " --insecure"
 	}
-	return fmt.Sprintf("curl -fsSL %s/install.sh | sudo sh -s -- --hub %s --token %s%s", release, settings.HubURL, token, flags)
+	return fmt.Sprintf("curl -fsSL %s/install.sh | sudo sh -s -- --hub %s --token %s --download %s%s",
+		base, settings.HubURL, token, base, flags)
 }

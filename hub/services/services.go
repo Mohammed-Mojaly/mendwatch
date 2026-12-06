@@ -22,6 +22,7 @@ type Services struct {
 	OfflineThreshold time.Duration
 	AllowInsecure    bool
 	AgentReleaseURL  string
+	AgentDist        string
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -35,7 +36,9 @@ func New(env *config.Env, app *laravel.App) Services {
 		HubURL:           env.String("MENDWATCH_HUB_URL", env.String("APP_URL", "")),
 		OfflineThreshold: time.Duration(env.Int("MENDWATCH_OFFLINE_THRESHOLD", 60)) * time.Second,
 		AllowInsecure:    env.Bool("MENDWATCH_ALLOW_INSECURE_AGENTS", false),
-		AgentReleaseURL:  env.String("MENDWATCH_AGENT_RELEASE_URL", "https://github.com/Mohammed-Mojaly/mendwatch/releases/latest/download"),
+		// Empty: servers download the agent from the hub (/agent/...).
+		AgentReleaseURL: env.String("MENDWATCH_AGENT_RELEASE_URL", ""),
+		AgentDist:       env.String("MENDWATCH_AGENT_DIST", "storage/agent"),
 	}
 }
 

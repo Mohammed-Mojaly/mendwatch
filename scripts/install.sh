@@ -1,13 +1,15 @@
 #!/bin/sh
 # Mendwatch agent installer.
 #
-#   curl -fsSL <release>/install.sh | sudo sh -s -- --hub https://hub.example.com --token mwe_...
+#   curl -fsSL https://hub.example.com/agent/install.sh | sudo sh -s -- --hub https://hub.example.com --token mwe_...
 #
 # Options:
 #   --hub URL         hub address (required to enroll)
 #   --token TOKEN     one-time enrollment token from the hub's "Add server" page
 #   --insecure        allow a plain http:// hub (testing only)
-#   --version V       install this release instead of the latest (e.g. v0.1.0)
+#   --observe-only    watch and alert, never restart anything on this server
+#   --download URL    fetch the agent and SHA256SUMS from URL (default: <hub>/agent)
+#   --version V       install release V from GitHub releases instead (e.g. v0.1.0)
 #   --binary FILE     install this local binary instead of downloading
 #   --uninstall       stop and remove the agent (keeps nothing)
 #
@@ -21,10 +23,12 @@ UNIT=/etc/systemd/system/${NAME}-agent.service
 CONF_DIR=/etc/${NAME}
 STATE_DIR=/var/lib/${NAME}
 RELEASE_URL=${MENDWATCH_RELEASE_URL:-https://github.com/Mohammed-Mojaly/mendwatch/releases}
+DOWNLOAD=""
 
 HUB=""
 TOKEN=""
 INSECURE=""
+OBSERVE=""
 VERSION="latest"
 LOCAL_BINARY=""
 UNINSTALL=""
@@ -37,10 +41,12 @@ while [ $# -gt 0 ]; do
 	--hub) HUB="${2:-}"; shift 2 ;;
 	--token) TOKEN="${2:-}"; shift 2 ;;
 	--insecure) INSECURE="--insecure"; shift ;;
+	--observe-only) OBSERVE="--observe-only"; shift ;;
+	--download) DOWNLOAD="${2:-}"; shift 2 ;;
 	--version) VERSION="${2:-}"; shift 2 ;;
 	--binary) LOCAL_BINARY="${2:-}"; shift 2 ;;
 	--uninstall) UNINSTALL=1; shift ;;
-	-h | --help) sed -n '2,16p' "$0" 2>/dev/null || true; exit 0 ;;
+	-h | --help) sed -n '2,18p' "$0" 2>/dev/null || true; exit 0 ;;
 	*) die "unknown option: $1" ;;
 	esac
 done
@@ -87,13 +93,17 @@ if [ -n "$LOCAL_BINARY" ]; then
 	[ -f "$LOCAL_BINARY" ] || die "no such file: $LOCAL_BINARY"
 	cp "$LOCAL_BINARY" "$TMP/agent"
 else
-	if [ "$VERSION" = "latest" ]; then
-		BASE="$RELEASE_URL/latest/download"
-	else
+	if [ -n "$DOWNLOAD" ]; then
+		BASE="${DOWNLOAD%/}"
+	elif [ "$VERSION" != "latest" ]; then
 		BASE="$RELEASE_URL/download/$VERSION"
+	elif [ -n "$HUB" ]; then
+		BASE="${HUB%/}/agent"
+	else
+		BASE="$RELEASE_URL/latest/download"
 	fi
 	FILE="${NAME}-agent-linux-${ARCH}"
-	say "downloading $FILE ($VERSION)"
+	say "downloading $FILE from $BASE"
 	fetch "$BASE/$FILE" "$TMP/agent"
 	fetch "$BASE/SHA256SUMS" "$TMP/SHA256SUMS"
 	WANT=$(grep " \*\{0,1\}$FILE\$" "$TMP/SHA256SUMS" | awk '{print $1}')
@@ -137,7 +147,7 @@ systemctl daemon-reload
 if [ -n "$TOKEN" ]; then
 	say "enrolling with $HUB"
 	# shellcheck disable=SC2086
-	"$BIN" enroll --hub "$HUB" --token "$TOKEN" $INSECURE
+	"$BIN" enroll --hub "$HUB" --token "$TOKEN" $INSECURE $OBSERVE
 fi
 
 if [ -f "$CONF_DIR/agent.yaml" ]; then

@@ -538,3 +538,21 @@ func TestRateLimitSurvivesRestart(t *testing.T) {
 		t.Fatalf("%+v", ev)
 	}
 }
+
+func TestObserveOnlyNeverActs(t *testing.T) {
+	f := newFixture(t, protocol.Policy{Rules: []rules.Rule{downRule("nginx")}}, nginx())
+	f.h.ObserveOnly = true
+	for d := time.Duration(0); d <= 10*time.Minute; d += 10 * time.Second {
+		f.at(d, down)
+	}
+	if len(f.run.Calls()) != 0 {
+		t.Fatalf("observe-only agent ran commands: %v", f.run.Calls())
+	}
+	if f.sink.count(protocol.EventRuleFired) != 1 || f.sink.count(protocol.EventHealAttempt) != 0 {
+		t.Fatalf("events %v (want the rule to fire and no repair)", f.sink.kinds())
+	}
+	ev := f.h.Command(context.Background(), "c1", protocol.Command{Action: protocol.CommandRestart, ServiceID: nginx().ID})
+	if ev.OK || ev.Reason != ReasonObserveOnly || len(f.run.Calls()) != 0 {
+		t.Fatalf("manual restart in observe-only mode: %+v", ev)
+	}
+}
