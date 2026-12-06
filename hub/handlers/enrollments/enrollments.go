@@ -2,7 +2,6 @@ package enrollments
 
 import (
 	"fmt"
-	"strings"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -12,7 +11,6 @@ import (
 
 	"app/actions"
 	"app/models"
-	"app/services"
 )
 
 type NewServer struct {
@@ -54,12 +52,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	_ = actions.Audit(r, models.CurrentUser(r), r.IP(), "enrollment.created", "enrollment_token", fmt.Sprint(rec.ID), map[string]any{"name": form.Name})
 
-	release := strings.TrimRight(services.From(r).AgentReleaseURL, "/")
-	flags := ""
-	if strings.HasPrefix(settings.HubURL, "http://") {
-		flags = " --insecure"
-	}
-	command := fmt.Sprintf("curl -fsSL %s/install.sh | sudo sh -s -- --hub %s --token %s%s", release, settings.HubURL, token, flags)
+	command := actions.InstallCommand(r, settings, token)
 	return inertia.Render("Servers/Add", inertia.Props{
 		"groups": groups,
 		"enrollment": map[string]any{

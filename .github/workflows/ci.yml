@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: pkg + agent
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+          cache-dependency-path: |
+            pkg/go.sum
+            agent/go.sum
+      - name: gofmt
+        run: test -z "$(gofmt -l pkg agent)"
+      - name: vet
+        run: (cd pkg && go vet ./...) && (cd agent && go vet ./...)
+      - name: test
+        run: (cd pkg && go test -race ./...) && (cd agent && go test -race ./...)
+      - name: static build
+        run: |
+          cd agent
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -o /tmp/mendwatch-agent-$arch ./cmd/mendwatch-agent
+          done
+
+  hub:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: mendwatch
+          POSTGRES_PASSWORD: mendwatch
+          POSTGRES_DB: mendwatch
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U mendwatch" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      APP_KEY: base64:ci0ci0ci0ci0ci0ci0ci0ci0ci0ci0ci0ci0ci0ci0c=
+      DATABASE_URL: postgres://mendwatch:mendwatch@127.0.0.1:5432/mendwatch?sslmode=disable
+      MENDWATCH_TEST_PG: postgres://mendwatch:mendwatch@127.0.0.1:5432/mendwatch_scratch?sslmode=disable
+    defaults:
+      run:
+        working-directory: hub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+          cache-dependency-path: hub/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: hub/package-lock.json
+      - name: scratch database for metrics tests
+        run: PGPASSWORD=mendwatch psql -h 127.0.0.1 -U mendwatch -d mendwatch -c 'create database mendwatch_scratch'
+      - run: npm ci
+      - run: npm run types:check
+      - run: npm run build
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...

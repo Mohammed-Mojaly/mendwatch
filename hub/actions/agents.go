@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -18,6 +19,7 @@ import (
 	"app/internal/alerting"
 	"app/internal/gateway"
 	"app/models"
+	"app/services"
 )
 
 // AgentBackend persists what agents report. It implements gateway.Backend.
@@ -260,4 +262,14 @@ func logErr(ctx context.Context, msg string, err error) {
 	if err != nil && !errors.Is(err, context.Canceled) {
 		slog.ErrorContext(ctx, msg, "err", err)
 	}
+}
+
+// InstallCommand is the one-line agent install command for an enrollment token.
+func InstallCommand(ctx context.Context, settings Settings, token string) string {
+	release := strings.TrimRight(services.From(ctx).AgentReleaseURL, "/")
+	flags := ""
+	if strings.HasPrefix(settings.HubURL, "http://") {
+		flags = " --insecure"
+	}
+	return fmt.Sprintf("curl -fsSL %s/install.sh | sudo sh -s -- --hub %s --token %s%s", release, settings.HubURL, token, flags)
 }

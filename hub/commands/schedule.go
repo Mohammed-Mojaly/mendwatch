@@ -6,6 +6,5 @@ import (
 	"go.laravel.com/schedule"
 )
 
-func Schedule(ctx context.Context, s *schedule.Schedule) {
-	s.Command("inspire").Hourly()
-}
+// Schedule is empty: Mendwatch's periodic work runs as ticks inside the server (see bootstrap).
+func Schedule(ctx context.Context, s *schedule.Schedule) {}

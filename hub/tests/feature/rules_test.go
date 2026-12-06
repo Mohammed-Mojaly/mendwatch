@@ -19,7 +19,7 @@ func TestRulesAreValidatedBeforeSaving(t *testing.T) {
 		"definition": map[string]any{
 			"name": "Bad", "enabled": true, "target": map[string]any{"type": "kind", "value": "nginx"},
 			"when": map[string]any{"metric": "service.cpu_percent", "op": ">", "value": 90},
-			"for": "1m", "then": "restart", "max_attempts": 99, "severity": "warning",
+			"for":  "1m", "then": "restart", "max_attempts": 99, "severity": "warning",
 		},
 	}).AssertUnprocessable()
 	client.AssertDatabaseMissing("rules", db.Values{"name": "Bad"})
@@ -38,7 +38,7 @@ func TestServiceScopedRulesTargetTheirService(t *testing.T) {
 		"definition": map[string]any{
 			"name": "Nginx CPU", "enabled": true, "target": map[string]any{"type": "kind", "value": "mysql"},
 			"when": map[string]any{"metric": "service.cpu_percent", "op": ">", "value": 90},
-			"for": "5m", "then": "notify", "severity": "warning",
+			"for":  "5m", "then": "notify", "severity": "warning",
 		},
 	}).AssertRedirect("/rules")
 
