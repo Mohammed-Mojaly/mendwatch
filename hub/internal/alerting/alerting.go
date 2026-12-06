@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/mendwatch/mendwatch/pkg/protocol"
-	"github.com/mendwatch/mendwatch/pkg/rules"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/rules"
 )
 
 // Incident timeline kinds.

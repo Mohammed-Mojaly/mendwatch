@@ -12,14 +12,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/mendwatch/mendwatch/agent/internal/collector"
-	"github.com/mendwatch/mendwatch/agent/internal/detector"
-	"github.com/mendwatch/mendwatch/agent/internal/healer"
-	"github.com/mendwatch/mendwatch/agent/internal/health"
-	"github.com/mendwatch/mendwatch/agent/internal/procfs"
-	"github.com/mendwatch/mendwatch/agent/internal/runner"
-	"github.com/mendwatch/mendwatch/agent/internal/sysinfo"
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/collector"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/healer"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/health"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/procfs"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/runner"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/sysinfo"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 )
 
 // Publisher receives what the agent reports. The transport client implements it.

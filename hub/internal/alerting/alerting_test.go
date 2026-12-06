@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 )
 
 func TestHealLifecycle(t *testing.T) {

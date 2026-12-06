@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mendwatch/mendwatch/agent/internal/procfs"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/procfs"
 )
 
 const mounts = `sysfs /sys sysfs rw,nosuid 0 0

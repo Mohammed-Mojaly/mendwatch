@@ -1,6 +1,6 @@
 [Unit]
 Description=Mendwatch agent (monitoring and self-healing)
-Documentation=https://github.com/mendwatch/mendwatch
+Documentation=https://github.com/Mohammed-Mojaly/mendwatch
 Wants=network-online.target
 After=network-online.target
 

@@ -19,7 +19,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 )
 
 // Errors returned by a Backend.

@@ -13,9 +13,9 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/mendwatch/mendwatch/agent/internal/config"
-	"github.com/mendwatch/mendwatch/agent/internal/ids"
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/config"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/ids"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 )
 
 // Handler receives what the hub sends. Its methods must not block: they are

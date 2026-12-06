@@ -15,11 +15,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mendwatch/mendwatch/agent/internal/detector"
-	"github.com/mendwatch/mendwatch/agent/internal/procfs"
-	"github.com/mendwatch/mendwatch/agent/internal/runner"
-	"github.com/mendwatch/mendwatch/agent/internal/systemd"
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/procfs"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/runner"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/systemd"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 )
 
 // ProbeResult is the outcome of one probe.

@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mendwatch/mendwatch/agent/internal/detector"
-	"github.com/mendwatch/mendwatch/agent/internal/runner"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/runner"
 )
 
 func env(root string) detector.Env {

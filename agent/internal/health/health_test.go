@@ -9,10 +9,10 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/mendwatch/mendwatch/agent/internal/detector"
-	"github.com/mendwatch/mendwatch/agent/internal/procfs"
-	"github.com/mendwatch/mendwatch/agent/internal/runner"
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/procfs"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/runner"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 )
 
 const show = `Id=nginx.service

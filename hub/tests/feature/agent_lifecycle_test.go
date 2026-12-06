@@ -8,7 +8,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 
 	"app/actions"
 	"app/internal/gateway"

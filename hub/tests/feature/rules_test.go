@@ -6,7 +6,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
-	"github.com/mendwatch/mendwatch/pkg/rules"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/rules"
 
 	"app/models"
 )

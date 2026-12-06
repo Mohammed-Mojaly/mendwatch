@@ -11,7 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"github.com/mendwatch/mendwatch/pkg/rules"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/rules"
 
 	"app/actions"
 	"app/models"

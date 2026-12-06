@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mendwatch/mendwatch/agent/internal/detector"
-	"github.com/mendwatch/mendwatch/agent/internal/procfs"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/procfs"
 )
 
 const (

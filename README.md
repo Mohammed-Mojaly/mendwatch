@@ -25,7 +25,7 @@ The agent discovers services, checks them, repairs them according to the policy 
 ### 1. Run the hub (Docker)
 
 ```bash
-git clone https://github.com/mendwatch/mendwatch && cd mendwatch
+git clone https://github.com/Mohammed-Mojaly/mendwatch && cd mendwatch
 cp deploy/.env.example deploy/.env           # database password, domain
 cp deploy/hub.env.example deploy/hub.env     # APP_URL; APP_KEY below
 docker compose -f deploy/docker-compose.yml build
@@ -40,7 +40,7 @@ Open `https://<your domain>` and create the first admin. Without Docker, see [do
 In the dashboard choose **Servers → Add server**, then run the command it shows on the server as root:
 
 ```bash
-curl -fsSL https://github.com/mendwatch/mendwatch/releases/latest/download/install.sh \
+curl -fsSL https://github.com/Mohammed-Mojaly/mendwatch/releases/latest/download/install.sh \
   | sudo sh -s -- --hub https://hub.example.com --token mwe_...
 ```
 

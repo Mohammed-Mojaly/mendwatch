@@ -13,8 +13,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/mendwatch/mendwatch/pkg/protocol"
-	"github.com/mendwatch/mendwatch/pkg/rules"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/rules"
 )
 
 type fakeBackend struct {

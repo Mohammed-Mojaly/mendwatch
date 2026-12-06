@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mendwatch/mendwatch/agent/internal/config"
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/config"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 )
 
 // Enroll exchanges a one-time token for agent credentials.

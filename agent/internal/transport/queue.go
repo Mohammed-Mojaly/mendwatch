@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/mendwatch/mendwatch/agent/internal/fsutil"
-	"github.com/mendwatch/mendwatch/agent/internal/ids"
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/fsutil"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/ids"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 )
 
 // DefaultQueueCap bounds the event queue; the oldest events are dropped beyond it.

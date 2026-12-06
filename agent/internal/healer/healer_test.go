@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mendwatch/mendwatch/agent/internal/clock"
-	"github.com/mendwatch/mendwatch/agent/internal/detector"
-	"github.com/mendwatch/mendwatch/agent/internal/health"
-	"github.com/mendwatch/mendwatch/agent/internal/ids"
-	"github.com/mendwatch/mendwatch/agent/internal/runner"
-	"github.com/mendwatch/mendwatch/pkg/protocol"
-	"github.com/mendwatch/mendwatch/pkg/rules"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/clock"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/health"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/ids"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/runner"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/rules"
 )
 
 type sink struct {

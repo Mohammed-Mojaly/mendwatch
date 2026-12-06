@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mendwatch/mendwatch/agent/internal/procfs"
-	"github.com/mendwatch/mendwatch/agent/internal/runner"
-	"github.com/mendwatch/mendwatch/agent/internal/systemd"
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/procfs"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/runner"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/systemd"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 )
 
 // OS reads /etc/os-release, the kernel release and the systemd version.

@@ -35,7 +35,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		HubURL:           env.String("MENDWATCH_HUB_URL", env.String("APP_URL", "")),
 		OfflineThreshold: time.Duration(env.Int("MENDWATCH_OFFLINE_THRESHOLD", 60)) * time.Second,
 		AllowInsecure:    env.Bool("MENDWATCH_ALLOW_INSECURE_AGENTS", false),
-		AgentReleaseURL:  env.String("MENDWATCH_AGENT_RELEASE_URL", "https://github.com/mendwatch/mendwatch/releases/latest/download"),
+		AgentReleaseURL:  env.String("MENDWATCH_AGENT_RELEASE_URL", "https://github.com/Mohammed-Mojaly/mendwatch/releases/latest/download"),
 	}
 }
 

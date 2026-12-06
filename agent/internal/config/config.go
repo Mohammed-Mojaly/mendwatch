@@ -9,8 +9,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/mendwatch/mendwatch/agent/internal/fsutil"
-	"github.com/mendwatch/mendwatch/pkg/brand"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/fsutil"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/brand"
 )
 
 // Config is the content of agent.yaml.

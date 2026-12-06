@@ -5,7 +5,7 @@ import (
 
 	"go.laravel.com/db"
 
-	"github.com/mendwatch/mendwatch/pkg/rules"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/rules"
 )
 
 // Rule is a rule attached to a scope. Definition holds the full rule JSON.

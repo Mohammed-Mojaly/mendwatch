@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mendwatch/mendwatch/agent/internal/procfs"
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/procfs"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 )
 
 // userHZ is the unit of CPU times in /proc; it is 100 on every Linux ABI the agent targets.

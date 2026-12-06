@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/mendwatch/mendwatch/agent/internal/procfs"
-	"github.com/mendwatch/mendwatch/agent/internal/runner"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/procfs"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/runner"
 )
 
 func TestOS(t *testing.T) {

@@ -14,7 +14,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
 
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 
 	"app/actions"
 	"app/delivery"

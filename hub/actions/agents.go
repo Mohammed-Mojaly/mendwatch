@@ -14,7 +14,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
-	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 
 	"app/internal/alerting"
 	"app/internal/gateway"

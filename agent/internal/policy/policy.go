@@ -10,9 +10,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/mendwatch/mendwatch/agent/internal/fsutil"
-	"github.com/mendwatch/mendwatch/pkg/protocol"
-	"github.com/mendwatch/mendwatch/pkg/rules"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/fsutil"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/rules"
 )
 
 // FileName is the cache file inside the state directory.

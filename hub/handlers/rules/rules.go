@@ -10,8 +10,8 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/rules"
 	"github.com/google/uuid"
-	"github.com/mendwatch/mendwatch/pkg/rules"
 
 	"app/actions"
 	"app/internal/notify"

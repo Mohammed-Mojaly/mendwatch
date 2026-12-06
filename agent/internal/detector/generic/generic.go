@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mendwatch/mendwatch/agent/internal/detector"
-	"github.com/mendwatch/mendwatch/agent/internal/systemd"
-	"github.com/mendwatch/mendwatch/pkg/brand"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/systemd"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/brand"
 )
 
 const name = detector.GenericName

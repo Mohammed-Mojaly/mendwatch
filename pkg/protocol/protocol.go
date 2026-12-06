@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mendwatch/mendwatch/pkg/rules"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/rules"
 )
 
 // Version is the protocol version spoken by this build. The hub accepts

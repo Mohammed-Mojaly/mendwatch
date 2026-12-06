@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mendwatch/mendwatch/agent/internal/detector"
-	"github.com/mendwatch/mendwatch/agent/internal/runner"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/runner"
 )
 
 // fixtureEnv serves the captured systemctl outputs of a fixture host.

@@ -5,7 +5,7 @@ go 1.27
 ignore ./node_modules
 
 require (
-	github.com/mendwatch/mendwatch/pkg v0.0.0
+	github.com/Mohammed-Mojaly/mendwatch/pkg v0.0.0
 	go.laravel.com v0.2.0
 )
 
@@ -49,4 +49,4 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace github.com/mendwatch/mendwatch/pkg => ../pkg
+replace github.com/Mohammed-Mojaly/mendwatch/pkg => ../pkg

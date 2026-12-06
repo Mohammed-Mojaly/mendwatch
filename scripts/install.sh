@@ -20,7 +20,7 @@ BIN=/usr/local/bin/${NAME}-agent
 UNIT=/etc/systemd/system/${NAME}-agent.service
 CONF_DIR=/etc/${NAME}
 STATE_DIR=/var/lib/${NAME}
-RELEASE_URL=${MENDWATCH_RELEASE_URL:-https://github.com/mendwatch/mendwatch/releases}
+RELEASE_URL=${MENDWATCH_RELEASE_URL:-https://github.com/Mohammed-Mojaly/mendwatch/releases}
 
 HUB=""
 TOKEN=""
@@ -114,7 +114,7 @@ install -d -m 0700 "$CONF_DIR" "$STATE_DIR"
 cat >"$UNIT" <<'UNIT'
 [Unit]
 Description=Mendwatch agent (monitoring and self-healing)
-Documentation=https://github.com/mendwatch/mendwatch
+Documentation=https://github.com/Mohammed-Mojaly/mendwatch
 Wants=network-online.target
 After=network-online.target
 

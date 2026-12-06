@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mendwatch/mendwatch/pkg/brand"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/brand"
 )
 
 func TestSaveLoad(t *testing.T) {
