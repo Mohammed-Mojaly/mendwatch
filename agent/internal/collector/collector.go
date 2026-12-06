@@ -223,6 +223,10 @@ func (c *Collector) mounts() []mount {
 		if strings.HasPrefix(m.point, "/snap/") || strings.HasPrefix(m.point, "/var/lib/docker/") {
 			continue
 		}
+		// A bind-mounted file (/etc/hosts in a container) is not a disk.
+		if info, err := os.Stat(c.FS.Path(m.point)); err == nil && !info.IsDir() {
+			continue
+		}
 		out = append(out, m)
 	}
 	// Bind mounts and subvolumes repeat a device: keep its shortest mount point.
