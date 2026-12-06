@@ -1,0 +1,78 @@
+# Mendwatch hub with PostgreSQL.
+#
+#   cp deploy/hub.env.example deploy/hub.env   # then fill in APP_KEY, APP_URL, passwords
+#   docker compose -f deploy/docker-compose.yml up -d
+#   # optional automatic HTTPS with Caddy:
+#   docker compose -f deploy/docker-compose.yml --profile tls up -d
+#
+# The hub listens on 127.0.0.1:8000 only. Put it behind the Caddy service below
+# or your own reverse proxy with TLS: agents refuse plain http.
+
+name: mendwatch
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mendwatch
+      POSTGRES_USER: mendwatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "mendwatch", "-d", "mendwatch"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  hub:
+    build:
+      context: ..
+      dockerfile: deploy/hub/Dockerfile
+    image: mendwatch-hub:local
+    restart: unless-stopped
+    command: ["server"]
+    env_file: hub.env
+    environment:
+      DATABASE_URL: postgres://mendwatch:${POSTGRES_PASSWORD}@db:5432/mendwatch?sslmode=disable
+    ports:
+      - "${MENDWATCH_BIND:-127.0.0.1}:8000:8000"
+    volumes:
+      - storage:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    image: mendwatch-hub:local
+    restart: unless-stopped
+    command: ["worker"]
+    env_file: hub.env
+    environment:
+      DATABASE_URL: postgres://mendwatch:${POSTGRES_PASSWORD}@db:5432/mendwatch?sslmode=disable
+    volumes:
+      - storage:/app/storage
+    depends_on:
+      hub:
+        condition: service_started
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["tls"]
+    restart: unless-stopped
+    environment:
+      MENDWATCH_DOMAIN: ${MENDWATCH_DOMAIN:?set MENDWATCH_DOMAIN in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./hub/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on:
+      - hub
+
+volumes:
+  db:
+  storage:
+  caddy:

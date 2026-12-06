@@ -1,0 +1,245 @@
+// Package health checks services in two layers: is the process up (PID file
+// or systemd state), and do its probes (TCP or unix sockets) accept connections.
+package health
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"net"
+	"strconv"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/mendwatch/mendwatch/agent/internal/detector"
+	"github.com/mendwatch/mendwatch/agent/internal/procfs"
+	"github.com/mendwatch/mendwatch/agent/internal/runner"
+	"github.com/mendwatch/mendwatch/agent/internal/systemd"
+	"github.com/mendwatch/mendwatch/pkg/protocol"
+)
+
+// ProbeResult is the outcome of one probe.
+type ProbeResult struct {
+	Type    string `json:"type"`
+	Address string `json:"address"`
+	OK      bool   `json:"ok"`
+	Error   string `json:"error,omitempty"`
+	// Inconclusive is set when the probe was refused for lack of privilege
+	// (check run as a normal user); it does not make the service degraded.
+	Inconclusive bool `json:"inconclusive,omitempty"`
+}
+
+// Result is the health of one service.
+type Result struct {
+	ID     string        `json:"id"`
+	State  string        `json:"state"`
+	Reason string        `json:"reason,omitempty"`
+	PID    int           `json:"pid,omitempty"`
+	Probes []ProbeResult `json:"probes,omitempty"`
+}
+
+// Checker runs health checks. It never changes the system.
+type Checker struct {
+	Root         string
+	Runner       runner.Runner
+	Dial         func(ctx context.Context, network, addr string) (net.Conn, error)
+	ProbeTimeout time.Duration
+	Parallel     int
+	Log          *slog.Logger
+}
+
+const cmdTimeout = 15 * time.Second
+
+// Check returns the health of every service, keyed by service ID.
+func (c *Checker) Check(ctx context.Context, svcs []detector.Service) map[string]Result {
+	units := c.unitStates(ctx, svcs)
+	var (
+		procsOnce sync.Once
+		procs     map[int]procfs.Proc
+	)
+	loadProcs := func() map[int]procfs.Proc {
+		procsOnce.Do(func() { procs, _ = c.fs().Processes() })
+		return procs
+	}
+
+	out := make(map[string]Result, len(svcs))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	parallel := c.Parallel
+	if parallel <= 0 {
+		parallel = 8
+	}
+	sem := make(chan struct{}, parallel)
+	for _, s := range svcs {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer func() { <-sem; wg.Done() }()
+			r := c.process(ctx, s, units, loadProcs)
+			if r.State == protocol.StateRunning && len(s.Probes) > 0 {
+				c.probe(ctx, s, &r)
+			}
+			mu.Lock()
+			out[s.ID] = r
+			mu.Unlock()
+		}()
+	}
+	wg.Wait()
+	return out
+}
+
+func (c *Checker) fs() procfs.FS { return procfs.FS{Root: c.Root} }
+
+func (c *Checker) log() *slog.Logger {
+	if c.Log == nil {
+		return slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+	return c.Log
+}
+
+func (c *Checker) process(ctx context.Context, s detector.Service, units map[string]map[string]string, procs func() map[int]procfs.Proc) Result {
+	r := Result{ID: s.ID, State: protocol.StateUnknown}
+	fsys := c.fs()
+
+	if s.PidFile != "" {
+		pid, err := fsys.ReadPidFile(s.PidFile)
+		if err == nil && fsys.Alive(pid) {
+			r.State, r.PID = protocol.StateRunning, pid
+			return r
+		}
+		permission := errors.Is(err, fs.ErrPermission)
+		// The PID file may be stale or in an unexpected place: look for the binary.
+		if s.MainBinary != "" && !permission {
+			pids, conclusive := fsys.FindExe(procs(), s.MainBinary)
+			if len(pids) > 0 {
+				r.State, r.PID, r.Reason = protocol.StateRunning, pids[0], "pid file stale, process found by binary"
+				return r
+			}
+			if conclusive {
+				r.State, r.Reason = protocol.StateStopped, "no process (pid file "+pidFileState(err)+")"
+				return r
+			}
+		}
+		if len(s.StatusCmd) == 0 {
+			if permission {
+				r.Reason = "pid file not readable"
+				return r
+			}
+			r.State, r.Reason = protocol.StateStopped, "pid file "+pidFileState(err)
+			return r
+		}
+	}
+
+	if s.Unit != "" {
+		if p, ok := units[s.Unit]; ok {
+			return unitResult(r, p)
+		}
+	}
+
+	if len(s.StatusCmd) > 0 {
+		res := c.Runner.Run(ctx, cmdTimeout, s.StatusCmd...)
+		switch {
+		case res.Err != nil:
+			r.Reason = res.Err.Error()
+		case res.ExitCode == 0:
+			r.State = protocol.StateRunning
+		case res.ExitCode >= 1 && res.ExitCode <= 3: // LSB: dead or not running
+			r.State, r.Reason = protocol.StateStopped, fmt.Sprintf("status exit %d", res.ExitCode)
+		default:
+			r.Reason = fmt.Sprintf("status exit %d", res.ExitCode)
+		}
+		return r
+	}
+	r.Reason = "no way to check the process"
+	return r
+}
+
+func pidFileState(err error) string {
+	if err == nil {
+		return "points to a dead process"
+	}
+	return "missing"
+}
+
+// unitResult maps systemd's ActiveState (what `systemctl is-active` prints) to a state.
+func unitResult(r Result, p map[string]string) Result {
+	r.PID, _ = strconv.Atoi(p["MainPID"])
+	active, sub := p["ActiveState"], p["SubState"]
+	switch {
+	case p["LoadState"] == "not-found":
+		r.Reason = "unit not found"
+	case active == "active" || active == "reloading":
+		r.State = protocol.StateRunning
+	case active == "inactive" || active == "failed":
+		r.State, r.Reason, r.PID = protocol.StateStopped, active, 0
+	case active == "activating" && sub == "auto-restart":
+		r.State, r.Reason, r.PID = protocol.StateStopped, "crashed, systemd is restarting it", 0
+	default:
+		r.Reason = active + "/" + sub
+	}
+	return r
+}
+
+// unitStates reads the state of every unit in one systemctl call. --value is
+// avoided because systemd before 230 (CentOS 7) does not have it.
+func (c *Checker) unitStates(ctx context.Context, svcs []detector.Service) map[string]map[string]string {
+	argv := []string{"systemctl", "show", "--no-pager", "-p", "Id", "-p", "LoadState", "-p", "ActiveState", "-p", "SubState", "-p", "MainPID", "--"}
+	n := len(argv)
+	for _, s := range svcs {
+		if s.Unit != "" {
+			argv = append(argv, s.Unit)
+		}
+	}
+	out := map[string]map[string]string{}
+	if len(argv) == n {
+		return out
+	}
+	res := c.Runner.Run(ctx, cmdTimeout, argv...)
+	if res.Err != nil {
+		c.log().Warn("systemctl show failed", "err", res.Err)
+		return out
+	}
+	for _, b := range systemd.ParseShow(res.Output) {
+		if id := b["Id"]; id != "" {
+			out[id] = b
+		}
+	}
+	return out
+}
+
+func (c *Checker) probe(ctx context.Context, s detector.Service, r *Result) {
+	timeout := c.ProbeTimeout
+	if timeout <= 0 {
+		timeout = 3 * time.Second
+	}
+	dial := c.Dial
+	if dial == nil {
+		d := &net.Dialer{}
+		dial = d.DialContext
+	}
+	failed := 0
+	for _, p := range s.Probes {
+		pctx, cancel := context.WithTimeout(ctx, timeout)
+		conn, err := dial(pctx, p.Type, p.Address)
+		cancel()
+		pr := ProbeResult{Type: p.Type, Address: p.Address, OK: err == nil}
+		switch {
+		case err == nil:
+			conn.Close()
+		case errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM):
+			pr.Error, pr.Inconclusive = err.Error(), true
+		default:
+			pr.Error = err.Error()
+			failed++
+		}
+		r.Probes = append(r.Probes, pr)
+	}
+	if failed > 0 {
+		r.State = protocol.StateDegraded
+		r.Reason = fmt.Sprintf("%d of %d probes failing", failed, len(s.Probes))
+	}
+}

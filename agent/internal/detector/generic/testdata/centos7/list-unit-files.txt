@@ -1,0 +1,9 @@
+crond.service                                 enabled 
+httpd.service                                 enabled 
+mariadb.service                               enabled 
+nginx.service                                 enabled 
+php-fpm.service                               enabled 
+postgresql-9.6.service                        enabled 
+redis.service                                 enabled 
+sshd.service                                  enabled 
+mendwatch-agent.service                       enabled 

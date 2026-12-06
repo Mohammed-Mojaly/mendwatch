@@ -6,3 +6,5 @@
 coverage.*
 .DS_Store
 /agent/mendwatch-agent
+/deploy/.env
+/deploy/hub.env

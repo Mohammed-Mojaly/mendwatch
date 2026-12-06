@@ -1,0 +1,10 @@
+crond.service                          loaded    active   running Command Scheduler
+● httpd.service                        loaded    failed   failed  The Apache HTTP Server
+mariadb.service                        loaded    active   running MariaDB database server
+nginx.service                          loaded    active   running The nginx HTTP and reverse proxy server
+php-fpm.service                        loaded    active   running The PHP FastCGI Process Manager
+postgresql-9.6.service                 loaded    active   running PostgreSQL 9.6 database server
+redis.service                          loaded    active   running Redis persistent key-value database
+sshd.service                           loaded    active   running OpenSSH server daemon
+bt.service                             loaded    active   running SYSV: bt panel
+mendwatch-agent.service                loaded    active   running Mendwatch agent

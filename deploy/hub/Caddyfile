@@ -1,0 +1,4 @@
+{$MENDWATCH_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy hub:8000
+}

@@ -1,0 +1,626 @@
+// Package healer evaluates rules against observations and repairs services.
+//
+// Each (rule, subject) pair moves through:
+//
+//	ok → pending (condition true, waiting "for") → firing → healing (attempt n)
+//	   → recovered | failed → cooldown → ok
+//
+// The healer never sleeps: Step is called by the agent loop with a fresh
+// observation, and NextWake says when the next deadline falls.
+package healer
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/mendwatch/mendwatch/agent/internal/clock"
+	"github.com/mendwatch/mendwatch/agent/internal/detector"
+	"github.com/mendwatch/mendwatch/agent/internal/fsutil"
+	"github.com/mendwatch/mendwatch/agent/internal/health"
+	"github.com/mendwatch/mendwatch/agent/internal/ids"
+	"github.com/mendwatch/mendwatch/agent/internal/runner"
+	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/mendwatch/mendwatch/pkg/rules"
+)
+
+// Hard safety limits. They are not read from the policy and cannot be
+// changed by the hub.
+const (
+	MaxActionsPerHour = 10
+	rateWindow        = time.Hour
+)
+
+// Failure reasons carried by events.
+const (
+	ReasonConfigInvalid  = "config_invalid"
+	ReasonStillFailing   = "still_failing"
+	ReasonRateLimited    = "rate_limited"
+	ReasonProtected      = "protected"
+	ReasonMaintenance    = "maintenance"
+	ReasonNotInInventory = "not_in_inventory"
+	ReasonUnsupported    = "unsupported_action"
+	ReasonDryRun         = "dry_run"
+	ReasonActionFailed   = "action_failed"
+)
+
+const (
+	testTimeout   = 60 * time.Second
+	actionTimeout = 3 * time.Minute
+	maxOutput     = 1024
+	serverSubject = "server"
+)
+
+// Sink receives events. id is a UUID v4 used as the envelope ID.
+type Sink interface {
+	Emit(id string, e protocol.Event)
+}
+
+// Observation is the latest view of the server handed to Step.
+type Observation struct {
+	Health   map[string]health.Result
+	Services map[string]protocol.ServiceSample
+	Server   *protocol.ServerSample
+}
+
+// Healer evaluates rules and runs repairs. It is safe for concurrent use.
+type Healer struct {
+	Clock  clock.Clock
+	Runner runner.Runner
+	Sink   Sink
+	Log    *slog.Logger
+	DryRun bool
+	// Settle is how long to wait after an action before re-checking health.
+	Settle time.Duration
+	// ActionsFile, when set, persists the rate-limit history so the hourly
+	// limit also holds across agent restarts.
+	ActionsFile string
+
+	mu       sync.Mutex
+	policy   protocol.Policy
+	services []detector.Service
+	byID     map[string]detector.Service
+	subjects map[string]*subject
+	actions  map[string][]time.Time
+}
+
+type phase int
+
+const (
+	phaseOK phase = iota
+	phasePending
+	phaseFiring
+	phaseHealing
+	phaseCooldown
+)
+
+type subject struct {
+	phase    phase
+	since    time.Time // pending start
+	attempt  int
+	verifyAt time.Time // after an action, when to re-check
+	nextAt   time.Time // when the next attempt is due
+	until    time.Time // end of cooldown
+}
+
+// New returns a healer with the given policy.
+func New(c clock.Clock, r runner.Runner, sink Sink, log *slog.Logger, p protocol.Policy) *Healer {
+	if log == nil {
+		log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+	return &Healer{
+		Clock: c, Runner: r, Sink: sink, Log: log, Settle: 5 * time.Second,
+		policy: p, byID: map[string]detector.Service{}, subjects: map[string]*subject{}, actions: map[string][]time.Time{},
+	}
+}
+
+// SetPolicy replaces the rule set and maintenance state.
+func (h *Healer) SetPolicy(p protocol.Policy) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.policy = p
+}
+
+// Policy returns the current policy.
+func (h *Healer) Policy() protocol.Policy {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.policy
+}
+
+// SetInventory replaces the services the healer may act on.
+func (h *Healer) SetInventory(svcs []detector.Service) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.services = slices.Clone(svcs)
+	h.byID = detector.ByID(svcs)
+}
+
+// Step evaluates every rule once against obs.
+func (h *Healer) Step(ctx context.Context, obs Observation) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := h.Clock.Now()
+	seen := map[string]bool{}
+	for _, svc := range h.services {
+		subj := rules.Subject{ID: svc.ID, Kind: svc.Kind, Protected: svc.Protected}
+		for _, r := range rules.ForService(h.policy.Rules, subj) {
+			key := r.ID + "|" + svc.ID
+			seen[key] = true
+			holds, observed, known := evalService(r.When, svc.ID, obs)
+			h.advance(ctx, now, r, key, svc.ID, holds, observed, known)
+		}
+	}
+	for _, r := range rules.ForServer(h.policy.Rules) {
+		key := r.ID + "|" + serverSubject
+		seen[key] = true
+		holds, observed, known := evalServer(r.When, obs.Server)
+		h.advance(ctx, now, r, key, "", holds, observed, known)
+	}
+	for k := range h.subjects {
+		if !seen[k] {
+			delete(h.subjects, k)
+		}
+	}
+}
+
+// NextWake returns the earliest pending deadline, or the zero time.
+func (h *Healer) NextWake() time.Time {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var next time.Time
+	consider := func(t time.Time) {
+		if !t.IsZero() && (next.IsZero() || t.Before(next)) {
+			next = t
+		}
+	}
+	byID := map[string]rules.Rule{}
+	for _, r := range h.policy.Rules {
+		byID[r.ID] = r
+	}
+	for k, s := range h.subjects {
+		switch s.phase {
+		case phasePending:
+			ruleID, _, _ := strings.Cut(k, "|")
+			if r, ok := byID[ruleID]; ok {
+				consider(s.since.Add(r.For.D()))
+			}
+		case phaseHealing:
+			consider(s.verifyAt)
+			consider(s.nextAt)
+		case phaseCooldown:
+			consider(s.until)
+		}
+	}
+	return next
+}
+
+func (h *Healer) advance(ctx context.Context, now time.Time, r rules.Rule, key, svcID string, holds bool, observed string, known bool) {
+	st, ok := h.subjects[key]
+	if !ok {
+		st = &subject{}
+		h.subjects[key] = st
+	}
+	if r.SkipDuringMaintenance && h.inMaintenance(svcID) {
+		*st = subject{}
+		return
+	}
+	for range 3 { // a step may pass through cooldown → ok → pending
+		switch st.phase {
+		case phaseCooldown:
+			if now.Before(st.until) {
+				return
+			}
+			*st = subject{}
+		case phaseOK:
+			if !known || !holds {
+				return
+			}
+			st.phase, st.since = phasePending, now
+		case phasePending:
+			if !known {
+				return
+			}
+			if !holds {
+				*st = subject{}
+				return
+			}
+			if now.Sub(st.since) < r.For.D() {
+				return
+			}
+			h.fire(ctx, now, r, st, svcID, observed)
+			return
+		case phaseFiring:
+			if known && !holds {
+				h.emit(protocol.Event{Kind: protocol.EventRuleRecovered, Severity: r.Severity, Observed: observed}, r, svcID)
+				h.cooldown(now, r, st)
+			}
+			return
+		case phaseHealing:
+			if known {
+				h.continueHealing(ctx, now, r, st, svcID, holds, observed)
+			}
+			return
+		}
+	}
+}
+
+func (h *Healer) fire(ctx context.Context, now time.Time, r rules.Rule, st *subject, svcID, observed string) {
+	h.emit(protocol.Event{Kind: protocol.EventRuleFired, Severity: r.Severity, Observed: observed, Action: r.Then}, r, svcID)
+	h.Log.Info("rule fired", "rule", r.Name, "service", svcID, "observed", observed)
+	st.phase = phaseFiring
+	if !r.Repairs() {
+		return
+	}
+	st.phase, st.attempt = phaseHealing, 0
+	h.attempt(ctx, now, r, st, svcID)
+}
+
+func (h *Healer) continueHealing(ctx context.Context, now time.Time, r rules.Rule, st *subject, svcID string, holds bool, observed string) {
+	if !st.verifyAt.IsZero() {
+		if now.Before(st.verifyAt) {
+			return
+		}
+		st.verifyAt = time.Time{}
+		if !holds {
+			h.succeeded(r, st, svcID, observed)
+			return
+		}
+		if st.attempt >= r.MaxAttempts {
+			h.emit(protocol.Event{Kind: protocol.EventHealFailed, Severity: r.FailSeverity(), Reason: ReasonStillFailing,
+				Attempt: st.attempt, Action: r.Then, Observed: observed,
+				Message: fmt.Sprintf("%s did not fix the problem after %d attempts", r.Then, st.attempt)}, r, svcID)
+			h.Log.Warn("heal failed", "rule", r.Name, "service", svcID, "attempts", st.attempt)
+			h.cooldown(now, r, st)
+			return
+		}
+		st.nextAt = now.Add(r.BackoffAfter(st.attempt))
+		return
+	}
+	if !holds {
+		h.succeeded(r, st, svcID, observed)
+		return
+	}
+	if now.Before(st.nextAt) {
+		return
+	}
+	h.attempt(ctx, now, r, st, svcID)
+}
+
+func (h *Healer) succeeded(r rules.Rule, st *subject, svcID, observed string) {
+	h.emit(protocol.Event{Kind: protocol.EventHealSucceeded, Severity: r.Severity, Attempt: st.attempt,
+		Action: r.Then, Observed: observed, OK: true}, r, svcID)
+	h.Log.Info("heal succeeded", "rule", r.Name, "service", svcID, "attempt", st.attempt)
+	*st = subject{}
+}
+
+func (h *Healer) cooldown(now time.Time, r rules.Rule, st *subject) {
+	if r.Cooldown.D() <= 0 {
+		*st = subject{}
+		return
+	}
+	*st = subject{phase: phaseCooldown, until: now.Add(r.Cooldown.D())}
+}
+
+// attempt runs one repair attempt on every target of the rule.
+func (h *Healer) attempt(ctx context.Context, now time.Time, r rules.Rule, st *subject, svcID string) {
+	st.attempt++
+	st.nextAt = time.Time{}
+	var acted, configInvalid, rateLimited int
+	for _, target := range h.targets(r, svcID) {
+		svc, reason := h.guard(target, true, now)
+		if reason != "" {
+			if reason == ReasonRateLimited {
+				rateLimited++
+			}
+			h.Log.Warn("repair blocked", "rule", r.Name, "service", target, "reason", reason)
+			continue
+		}
+		argv := actionCmd(svc, r.Then)
+		if len(argv) == 0 {
+			h.Log.Warn("service does not support action", "service", target, "action", r.Then)
+			continue
+		}
+		if ok, out := h.configTest(ctx, svc); !ok {
+			configInvalid++
+			h.emit(protocol.Event{Kind: protocol.EventHealFailed, ServiceID: target, Severity: r.FailSeverity(),
+				Reason: ReasonConfigInvalid, Attempt: st.attempt, Action: r.Then, Message: out}, r, target)
+			h.Log.Warn("config test failed, not restarting", "service", target, "output", out)
+			continue
+		}
+		acted++
+		h.record(target, now)
+		ev := protocol.Event{Kind: protocol.EventHealAttempt, ServiceID: target, Severity: r.Severity, Attempt: st.attempt, Action: r.Then}
+		if h.DryRun {
+			h.Log.Info("dry-run: would run", "service", target, "cmd", strings.Join(argv, " "), "attempt", st.attempt)
+			ev.Context = map[string]any{"dry_run": true, "command": strings.Join(argv, " ")}
+		} else {
+			h.Log.Info("repairing", "service", target, "cmd", strings.Join(argv, " "), "attempt", st.attempt)
+			res := h.Runner.Run(ctx, actionTimeout, argv...)
+			ev.OK = res.OK()
+			ev.Message = trim(res.Output)
+			ev.Context = map[string]any{"exit_code": res.ExitCode}
+			if res.Err != nil {
+				ev.Reason, ev.Context["error"] = ReasonActionFailed, res.Err.Error()
+			}
+		}
+		h.emit(ev, r, target)
+	}
+
+	switch {
+	case acted > 0:
+		st.verifyAt = now.Add(h.Settle)
+	case configInvalid > 0:
+		h.cooldown(now, r, st)
+	case rateLimited > 0:
+		h.emit(protocol.Event{Kind: protocol.EventHealFailed, Severity: r.FailSeverity(), Reason: ReasonRateLimited,
+			Attempt: st.attempt, Action: r.Then,
+			Message: fmt.Sprintf("more than %d actions in an hour", MaxActionsPerHour)}, r, svcID)
+		h.cooldown(now, r, st)
+	default:
+		// Nothing may be repaired (protected, maintenance, no such service):
+		// behave like a notify rule until the condition clears.
+		*st = subject{phase: phaseFiring}
+	}
+}
+
+// targets lists the services a repair rule acts on: its own service, or for
+// a server rule every inventoried service of action_kind.
+func (h *Healer) targets(r rules.Rule, svcID string) []string {
+	if svcID != "" {
+		return []string{svcID}
+	}
+	var out []string
+	for _, s := range h.services {
+		if s.Kind == r.ActionKind {
+			out = append(out, s.ID)
+		}
+	}
+	return out
+}
+
+// guard applies the hard safety limits. automatic actions are also blocked
+// by maintenance; manual commands from the hub are not.
+func (h *Healer) guard(id string, automatic bool, now time.Time) (detector.Service, string) {
+	svc, ok := h.byID[id]
+	if !ok {
+		return svc, ReasonNotInInventory
+	}
+	if svc.Protected {
+		return svc, ReasonProtected
+	}
+	if automatic && (h.inMaintenance(id) || slices.Contains(h.policy.AutoHealDisabled, id)) {
+		return svc, ReasonMaintenance
+	}
+	if !h.allowed(id, now) {
+		return svc, ReasonRateLimited
+	}
+	return svc, ""
+}
+
+func (h *Healer) inMaintenance(id string) bool {
+	return h.policy.Maintenance || (id != "" && slices.Contains(h.policy.MaintenanceServices, id))
+}
+
+func (h *Healer) allowed(id string, now time.Time) bool {
+	recent := h.actions[id][:0]
+	for _, t := range h.actions[id] {
+		if now.Sub(t) < rateWindow {
+			recent = append(recent, t)
+		}
+	}
+	h.actions[id] = recent
+	return len(recent) < MaxActionsPerHour
+}
+
+func (h *Healer) record(id string, now time.Time) {
+	h.actions[id] = append(h.actions[id], now)
+	if h.ActionsFile == "" {
+		return
+	}
+	b, err := json.Marshal(h.actions)
+	if err == nil {
+		err = fsutil.WriteFileAtomic(h.ActionsFile, b, 0o600)
+	}
+	if err != nil {
+		h.Log.Error("cannot persist action history", "err", err)
+	}
+}
+
+// LoadActions restores the rate-limit history from ActionsFile.
+func (h *Healer) LoadActions() error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	b, err := os.ReadFile(h.ActionsFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var actions map[string][]time.Time
+	if err := json.Unmarshal(b, &actions); err != nil {
+		return err
+	}
+	now := h.Clock.Now()
+	for id, ts := range actions {
+		for _, t := range ts {
+			if now.Sub(t) < rateWindow {
+				h.actions[id] = append(h.actions[id], t)
+			}
+		}
+	}
+	return nil
+}
+
+func (h *Healer) configTest(ctx context.Context, svc detector.Service) (bool, string) {
+	if len(svc.TestCmd) == 0 {
+		return true, ""
+	}
+	if h.DryRun {
+		h.Log.Info("dry-run: would test config", "service", svc.ID, "cmd", strings.Join(svc.TestCmd, " "))
+		return true, ""
+	}
+	res := h.Runner.Run(ctx, testTimeout, svc.TestCmd...)
+	return res.OK(), trim(res.Output)
+}
+
+func actionCmd(svc detector.Service, action string) []string {
+	switch action {
+	case rules.ActionRestart: // same string as protocol.CommandRestart
+		return svc.RestartCmd
+	case rules.ActionReload:
+		return svc.ReloadCmd
+	}
+	return nil
+}
+
+// Command runs a manual restart or reload sent by the hub, under the same
+// inventory, protection and rate limits as automatic repairs, and emits a
+// command_result event.
+func (h *Healer) Command(ctx context.Context, commandID string, c protocol.Command) protocol.Event {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	now := h.Clock.Now()
+	ev := protocol.Event{Kind: protocol.EventCommandResult, CommandID: commandID, ServiceID: c.ServiceID, Action: c.Action}
+	done := func(ok bool, reason, msg string) protocol.Event {
+		ev.OK, ev.Reason, ev.Message = ok, reason, msg
+		h.Log.Info("command", "action", c.Action, "service", c.ServiceID, "ok", ok, "reason", reason)
+		h.emitRaw(&ev)
+		return ev
+	}
+	if c.Action != protocol.CommandRestart && c.Action != protocol.CommandReload {
+		return done(false, ReasonUnsupported, "")
+	}
+	svc, reason := h.guard(c.ServiceID, false, now)
+	if reason != "" {
+		return done(false, reason, "")
+	}
+	argv := actionCmd(svc, c.Action)
+	if len(argv) == 0 {
+		return done(false, ReasonUnsupported, "")
+	}
+	if ok, out := h.configTest(ctx, svc); !ok {
+		return done(false, ReasonConfigInvalid, out)
+	}
+	h.record(svc.ID, now)
+	if h.DryRun {
+		h.Log.Info("dry-run: would run", "service", svc.ID, "cmd", strings.Join(argv, " "))
+		return done(true, ReasonDryRun, "")
+	}
+	res := h.Runner.Run(ctx, actionTimeout, argv...)
+	if !res.OK() {
+		msg := trim(res.Output)
+		if res.Err != nil {
+			msg = res.Err.Error() + ": " + msg
+		}
+		return done(false, ReasonActionFailed, msg)
+	}
+	return done(true, "", trim(res.Output))
+}
+
+// Emit sends an event that does not come from a rule (e.g. a command result
+// for rescan or set_maintenance).
+func (h *Healer) Emit(e protocol.Event) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.emitRaw(&e)
+}
+
+func (h *Healer) emit(e protocol.Event, r rules.Rule, svcID string) {
+	e.RuleID, e.RuleName, e.Metric = r.ID, r.Name, r.When.Metric
+	if e.ServiceID == "" {
+		e.ServiceID = svcID
+	}
+	h.emitRaw(&e)
+}
+
+func (h *Healer) emitRaw(e *protocol.Event) {
+	if e.At.IsZero() {
+		e.At = h.Clock.Now().UTC()
+	}
+	if h.Sink != nil {
+		h.Sink.Emit(ids.New(), *e)
+	}
+}
+
+func evalService(c rules.Condition, id string, obs Observation) (holds bool, observed string, known bool) {
+	switch c.Metric {
+	case rules.MetricServiceStatus:
+		r, ok := obs.Health[id]
+		if !ok || r.State == protocol.StateUnknown || r.State == "" {
+			return false, "", false
+		}
+		status := "up"
+		switch r.State {
+		case protocol.StateStopped:
+			status = rules.StatusDown
+		case protocol.StateDegraded:
+			status = rules.StatusDegraded
+		}
+		return c.HoldsStr(status), r.State, true
+	case rules.MetricServiceCPU, rules.MetricServiceMemory:
+		s, ok := obs.Services[id]
+		if !ok {
+			return false, "", false
+		}
+		v := s.CPUPercent
+		if c.Metric == rules.MetricServiceMemory {
+			v = float64(s.MemoryBytes)
+		}
+		return c.HoldsNum(v), num(v), true
+	}
+	return false, "", false
+}
+
+func evalServer(c rules.Condition, s *protocol.ServerSample) (holds bool, observed string, known bool) {
+	if s == nil {
+		return false, "", false
+	}
+	var v float64
+	switch c.Metric {
+	case rules.MetricServerCPU:
+		v = s.CPUPercent
+	case rules.MetricServerMemory:
+		v = s.MemPercent
+	case rules.MetricServerSwap:
+		v = s.SwapPercent
+	case rules.MetricServerLoad1:
+		v = s.Load1
+	case rules.MetricServerDisk:
+		var over []string
+		for _, d := range s.Disks {
+			if c.Mount != "" && d.Mount != c.Mount {
+				continue
+			}
+			known = true
+			if c.HoldsNum(d.Percent) {
+				over = append(over, d.Mount+" "+num(d.Percent)+"%")
+			}
+		}
+		return len(over) > 0, strings.Join(over, ", "), known
+	default:
+		return false, "", false
+	}
+	return c.HoldsNum(v), num(v), true
+}
+
+func num(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+
+func trim(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) > maxOutput {
+		s = s[:maxOutput] + "…"
+	}
+	return s
+}

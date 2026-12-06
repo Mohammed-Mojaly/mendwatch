@@ -1,0 +1,156 @@
+package agent
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/mendwatch/mendwatch/agent/internal/clock"
+	"github.com/mendwatch/mendwatch/agent/internal/collector"
+	"github.com/mendwatch/mendwatch/agent/internal/detector"
+	"github.com/mendwatch/mendwatch/agent/internal/healer"
+	"github.com/mendwatch/mendwatch/agent/internal/health"
+	"github.com/mendwatch/mendwatch/agent/internal/procfs"
+	"github.com/mendwatch/mendwatch/agent/internal/runner"
+	"github.com/mendwatch/mendwatch/pkg/protocol"
+	"github.com/mendwatch/mendwatch/pkg/rules"
+)
+
+type oneService struct{ svc detector.Service }
+
+func (oneService) Name() string             { return detector.GenericName }
+func (oneService) Detect(detector.Env) bool { return true }
+func (o oneService) Services(detector.Env) ([]detector.Service, error) {
+	return []detector.Service{o.svc}, nil
+}
+
+type pub struct {
+	mu        sync.Mutex
+	states    []string
+	metrics   int
+	inventory int
+}
+
+func (p *pub) PublishMetrics(protocol.ServerSample) { p.mu.Lock(); p.metrics++; p.mu.Unlock() }
+func (p *pub) PublishState(s protocol.ServiceState) {
+	p.mu.Lock()
+	p.states = append(p.states, s.To)
+	p.mu.Unlock()
+}
+func (p *pub) PublishInventory([]protocol.Service) { p.mu.Lock(); p.inventory++; p.mu.Unlock() }
+
+type events struct {
+	mu sync.Mutex
+	ev []protocol.Event
+}
+
+func (e *events) Emit(_ string, ev protocol.Event) {
+	e.mu.Lock()
+	e.ev = append(e.ev, ev)
+	e.mu.Unlock()
+}
+func (e *events) has(kind, reason string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, ev := range e.ev {
+		if ev.Kind == kind && ev.Reason == reason {
+			return true
+		}
+	}
+	return false
+}
+
+func waitFor(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// TestLoopHealsStoppedService runs the real loop with a fake systemd: nginx
+// is failed until the agent restarts it.
+func TestLoopHealsStoppedService(t *testing.T) {
+	fx := procfs.Fixture{Root: t.TempDir()}
+	if err := fx.WriteFile("/proc/stat", "cpu 1 1 1 1 0 0 0 0\n"); err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	active := "failed"
+	run := runner.NewFake()
+	run.Handler = func(argv []string) (runner.Result, bool) {
+		cmd := strings.Join(argv, " ")
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case strings.HasPrefix(cmd, "systemctl show"):
+			return runner.Result{Output: "Id=nginx.service\nLoadState=loaded\nActiveState=" + active + "\nSubState=x\nMainPID=0\n"}, true
+		case cmd == "systemctl restart nginx.service":
+			active = "active"
+			return runner.Result{}, true
+		case cmd == "/usr/sbin/nginx -t":
+			return runner.Result{}, true
+		}
+		return runner.Result{}, false
+	}
+
+	rule := rules.Defaults()[0]
+	for _, r := range rules.Defaults() {
+		if r.ID == "default-down-nginx" {
+			rule = r
+		}
+	}
+	rule.For = 0
+	ev := &events{}
+	h := healer.New(clock.Real{}, run, ev, nil, protocol.Policy{Rules: []rules.Rule{rule}})
+	h.Settle = 20 * time.Millisecond
+	p := &pub{}
+	a := &Agent{
+		Root:   fx.Root,
+		Runner: run,
+		Detectors: []detector.Detector{oneService{detector.Service{
+			ID: "generic:nginx", Kind: "nginx", Detector: "generic", Unit: "nginx.service",
+			TestCmd: []string{"/usr/sbin/nginx", "-t"}, RestartCmd: []string{"systemctl", "restart", "nginx.service"},
+		}}},
+		Healer:         h,
+		Checker:        &health.Checker{Root: fx.Root, Runner: run},
+		Collector:      collector.New(fx.Root),
+		Publisher:      p,
+		CheckInterval:  10 * time.Millisecond,
+		SampleInterval: 10 * time.Millisecond,
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { a.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+
+	waitFor(t, "heal_succeeded", func() bool { return ev.has(protocol.EventHealSucceeded, "") })
+	if n := run.Count("systemctl", "restart", "nginx.service"); n != 1 {
+		t.Fatalf("restarts %d", n)
+	}
+	p.mu.Lock()
+	if strings.Join(p.states, ",") != "stopped,running" || p.metrics == 0 || p.inventory != 1 {
+		t.Fatalf("published states %v metrics %d inventory %d", p.states, p.metrics, p.inventory)
+	}
+	p.mu.Unlock()
+
+	hello := a.Hello()
+	if len(hello.Services) != 1 || hello.Detectors[0] != "generic" {
+		t.Fatalf("hello %+v", hello)
+	}
+
+	// Hub commands: maintenance, then a manual restart of an unknown service.
+	on := true
+	a.Command("c1", protocol.Command{Action: protocol.CommandSetMaintenance, Maintenance: &on})
+	waitFor(t, "maintenance", func() bool { return h.Policy().Maintenance })
+	a.Command("c2", protocol.Command{Action: protocol.CommandRestart, ServiceID: "generic:ghost"})
+	waitFor(t, "command result", func() bool { return ev.has(protocol.EventCommandResult, healer.ReasonNotInInventory) })
+
+	a.ApplyPolicy(protocol.Policy{Version: 42})
+	waitFor(t, "policy", func() bool { return h.Policy().Version == 42 })
+}

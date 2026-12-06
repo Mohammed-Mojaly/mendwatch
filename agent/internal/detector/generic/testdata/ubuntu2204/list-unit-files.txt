@@ -29,3 +29,7 @@ redis.service                              alias           -
 ssh.service                                enabled         enabled
 ssh@.service                               static          -
 sshd.service                               alias           -
+memcached.service                          disabled        enabled
+supervisor.service                         enabled         enabled
+php7.4-fpm.service                         enabled         enabled
+myapp.service                              enabled         enabled

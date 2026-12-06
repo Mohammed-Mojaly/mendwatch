@@ -1,0 +1,27 @@
+[Unit]
+Description=Mendwatch agent (monitoring and self-healing)
+Documentation=https://github.com/mendwatch/mendwatch
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+# Runs as root without sandboxing on purpose: the agent restarts system
+# services through systemctl and /etc/init.d scripts, reads every process's
+# sockets in /proc, and runs config tests (nginx -t, php-fpm -t).
+User=root
+ExecStart=/usr/local/bin/mendwatch-agent run --config /etc/mendwatch/agent.yaml
+Restart=always
+RestartSec=5
+# Stop only the agent: services it restarted must keep running if it stops.
+KillMode=process
+TimeoutStopSec=30
+StateDirectory=mendwatch
+StateDirectoryMode=0700
+ConfigurationDirectory=mendwatch
+ConfigurationDirectoryMode=0700
+Nice=5
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

@@ -15,3 +15,5 @@ postgresql@14-main.service                            loaded    active   running
 postgresql@17-main.service                            loaded    active   running PostgreSQL Cluster 17-main
 redis-server.service                                  loaded    active   running Advanced key-value store
 ssh.service                                           loaded    active   running OpenBSD Secure Shell server
+php7.4-fpm.service                                    loaded    failed   failed  The PHP 7.4 FastCGI Process Manager
+myapp.service                                         loaded    active   running My app worker

@@ -1,0 +1,21 @@
+[Unit]
+Description=Mendwatch hub queue worker (notifications)
+After=network-online.target mendwatch-hub.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mendwatch
+Group=mendwatch
+WorkingDirectory=/opt/mendwatch-hub
+ExecStart=/opt/mendwatch-hub/app queue:work --queue notifications,default
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/mendwatch-hub/storage
+
+[Install]
+WantedBy=multi-user.target

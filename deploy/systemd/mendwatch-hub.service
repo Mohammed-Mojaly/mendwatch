@@ -1,0 +1,26 @@
+# Hub web server for installs without Docker. The binary, public/ and storage/
+# live in /opt/mendwatch-hub; settings in /opt/mendwatch-hub/.env.
+# Run exactly one hub server: it holds the agents' connections.
+[Unit]
+Description=Mendwatch hub
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mendwatch
+Group=mendwatch
+WorkingDirectory=/opt/mendwatch-hub
+ExecStartPre=/opt/mendwatch-hub/app migrate --force
+ExecStart=/opt/mendwatch-hub/app
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/mendwatch-hub/storage
+
+[Install]
+WantedBy=multi-user.target

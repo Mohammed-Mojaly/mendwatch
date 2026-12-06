@@ -2,6 +2,8 @@ package bootstrap
 
 import (
 	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	laravel "go.laravel.com"
@@ -37,6 +39,9 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			if proxies := trustedProxies(); len(proxies) > 0 {
+				m.Proxies = proxies
+			}
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
@@ -60,6 +65,18 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(buildServices),
 	}
+}
+
+// trustedProxies reads MENDWATCH_TRUSTED_PROXIES, a comma-separated list of the
+// reverse proxies' addresses or networks (or "*"), so r.IP() sees the visitor.
+func trustedProxies() []string {
+	var out []string
+	for _, p := range strings.Split(os.Getenv("MENDWATCH_TRUSTED_PROXIES"), ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func buildServices(env *config.Env, app *laravel.App) services.Services {

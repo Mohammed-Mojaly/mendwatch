@@ -67,3 +67,31 @@ Id=ssh.service
 LoadState=loaded
 SourcePath=
 CanReload=yes
+
+MainPID=0
+ExecStart={ path=/usr/sbin/php-fpm7.4 ; argv[]=/usr/sbin/php-fpm7.4 --nodaemonize --fpm-config /etc/php/7.4/fpm/php-fpm.conf ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Id=php7.4-fpm.service
+LoadState=loaded
+SourcePath=
+CanReload=yes
+
+MainPID=0
+ExecStart={ path=/usr/bin/python3 ; argv[]=/usr/bin/python3 /usr/bin/supervisord -n -c /etc/supervisor/supervisord.conf ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Id=supervisor.service
+LoadState=loaded
+SourcePath=
+CanReload=no
+
+MainPID=4242
+ExecStart={ path=/opt/myapp/bin/worker ; argv[]=/opt/myapp/bin/worker ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Id=myapp.service
+LoadState=loaded
+SourcePath=
+CanReload=no
+
+MainPID=0
+ExecStart=
+Id=ghost.service
+LoadState=not-found
+SourcePath=
+CanReload=no

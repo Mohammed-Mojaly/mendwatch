@@ -1,0 +1,13 @@
+.git
+.tools
+dist
+**/node_modules
+hub/public/build
+hub/public/hot
+hub/storage/framework
+hub/storage/logs
+hub/.env
+hub/app
+agent/mendwatch-agent
+deploy/.env
+deploy/hub.env

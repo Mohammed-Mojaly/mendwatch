@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mendwatch/mendwatch/agent/internal/detector"
+	"github.com/mendwatch/mendwatch/agent/internal/systemd"
 	"github.com/mendwatch/mendwatch/pkg/brand"
 )
 
@@ -312,37 +313,10 @@ func show(env detector.Env, units []*unitInfo) map[string]map[string]string {
 		env.Logger().Warn("systemctl show failed", "err", res.Err)
 		return out
 	}
-	for _, block := range ParseShow(res.Output) {
+	for _, block := range systemd.ParseShow(res.Output) {
 		if id := block["Id"]; id != "" {
 			out[id] = block
 		}
-	}
-	return out
-}
-
-// ParseShow splits `systemctl show` output for several units into one map per unit.
-func ParseShow(s string) []map[string]string {
-	var out []map[string]string
-	cur := map[string]string{}
-	sc := bufio.NewScanner(strings.NewReader(s))
-	sc.Buffer(make([]byte, 64*1024), 1024*1024)
-	for sc.Scan() {
-		line := sc.Text()
-		if strings.TrimSpace(line) == "" {
-			if len(cur) > 0 {
-				out = append(out, cur)
-				cur = map[string]string{}
-			}
-			continue
-		}
-		if k, v, ok := strings.Cut(line, "="); ok {
-			if _, dup := cur[k]; !dup { // ExecStart may repeat; the first one is the main process
-				cur[k] = v
-			}
-		}
-	}
-	if len(cur) > 0 {
-		out = append(out, cur)
 	}
 	return out
 }

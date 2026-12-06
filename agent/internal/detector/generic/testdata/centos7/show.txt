@@ -1,0 +1,69 @@
+Id=crond.service
+LoadState=loaded
+MainPID=700
+ExecStart={ path=/usr/sbin/crond ; argv[]=/usr/sbin/crond -n $CRONDARGS ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+SourcePath=
+CanReload=yes
+
+Id=httpd.service
+LoadState=loaded
+MainPID=0
+ExecStart={ path=/usr/sbin/httpd ; argv[]=/usr/sbin/httpd $OPTIONS -DFOREGROUND ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+SourcePath=
+CanReload=yes
+
+Id=mariadb.service
+LoadState=loaded
+MainPID=1100
+ExecStart={ path=/usr/bin/mysqld_safe ; argv[]=/usr/bin/mysqld_safe --basedir=/usr ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+SourcePath=
+CanReload=no
+
+Id=nginx.service
+LoadState=loaded
+MainPID=900
+ExecStart={ path=/usr/sbin/nginx ; argv[]=/usr/sbin/nginx -c /etc/nginx/nginx.conf ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+SourcePath=
+CanReload=yes
+
+Id=php-fpm.service
+LoadState=loaded
+MainPID=950
+ExecStart={ path=/usr/sbin/php-fpm ; argv[]=/usr/sbin/php-fpm --nodaemonize ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+SourcePath=
+CanReload=yes
+
+Id=postgresql-9.6.service
+LoadState=loaded
+MainPID=1200
+ExecStart={ path=/usr/pgsql-9.6/bin/pg_ctl ; argv[]=/usr/pgsql-9.6/bin/pg_ctl start -D ${PGDATA} -s -w -t 300 ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+SourcePath=
+CanReload=yes
+
+Id=redis.service
+LoadState=loaded
+MainPID=1300
+ExecStart={ path=/usr/bin/redis-server ; argv[]=/usr/bin/redis-server /etc/redis.conf --supervised systemd ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+SourcePath=
+CanReload=no
+
+Id=sshd.service
+LoadState=loaded
+MainPID=800
+ExecStart={ path=/usr/sbin/sshd ; argv[]=/usr/sbin/sshd -D $OPTIONS ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+SourcePath=
+CanReload=yes
+
+Id=bt.service
+LoadState=loaded
+MainPID=0
+ExecStart={ path=/etc/rc.d/init.d/bt ; argv[]=/etc/rc.d/init.d/bt start ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+SourcePath=/etc/rc.d/init.d/bt
+CanReload=no
+
+Id=mendwatch-agent.service
+LoadState=loaded
+MainPID=1500
+ExecStart={ path=/usr/local/bin/mendwatch-agent ; argv[]=/usr/local/bin/mendwatch-agent run ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+SourcePath=
+CanReload=no
