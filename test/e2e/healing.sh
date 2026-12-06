@@ -6,6 +6,10 @@
 #   1. a killed nginx is restarted by the agent and the hub's incident resolves;
 #   2. with a broken nginx config the agent does not restart, and the incident stays open.
 #
+#   3. disabling the rule in the hub stops repairs; the agent heals with the hub down;
+#   4. the init script, whose status codes are inverted like aaPanel's, is only
+#      called to repair (never to check).
+#
 # Usage: test/e2e/healing.sh   (from the repository root, after `. .tools/env.sh`)
 set -eu
 
@@ -61,7 +65,9 @@ wait_for() { # seconds, sql, expected
 	while [ $i -lt "$1" ]; do [ "$(q "$2")" = "$3" ] && return 0; sleep 1; i=$((i + 1)); done
 	return 1
 }
-nginx_up() { $DOCKER exec "$CONTAINER" /etc/init.d/nginx status >/dev/null 2>&1; }
+# Not through the init script: like aaPanel's, its status exit codes are inverted.
+nginx_up() { $DOCKER exec "$CONTAINER" sh -c 'kill -0 $(cat /www/server/nginx/logs/nginx.pid 2>/dev/null) 2>/dev/null'; }
+init_calls() { $DOCKER exec "$CONTAINER" sh -c 'grep -cv "^\(restart\|stop\|start\|reload\)$" /var/log/nginx-init.calls || true'; }
 
 wait_for 60 "select count(*) from services where service_key = 'aapanel:nginx' and state = 'running'" 1 || fail "nginx not reported running"
 echo "== nginx discovered and running"
@@ -73,6 +79,7 @@ wait_for 180 "select count(*) from incidents where service_key = 'aapanel:nginx'
 nginx_up || fail "nginx is not running after the repair"
 [ "$(q "select count(*) from incident_events e join incidents i on i.id = e.incident_id where i.service_key = 'aapanel:nginx' and e.kind = 'succeeded'")" -ge 1 ] || fail "no 'succeeded' in the timeline"
 echo "   restarted, incident resolved"
+[ "$(init_calls)" = "0" ] || fail "the agent called the init script for something other than a repair: $($DOCKER exec "$CONTAINER" sort /var/log/nginx-init.calls | uniq -c)"
 
 kill_nginx() { $DOCKER exec "$CONTAINER" sh -c 'kill -9 $(cat /www/server/nginx/logs/nginx.pid) 2>/dev/null; pkill -9 nginx || true'; }
 policies() { $DOCKER exec "$CONTAINER" grep -c "policy applied" /var/log/mendwatch-agent.log || true; }
@@ -124,5 +131,8 @@ nginx_up && fail "nginx was started despite a broken config"
 [ "$(q "select count(*) from incidents where service_key = 'aapanel:nginx' and status = 'open'")" = "1" ] || fail "incident closed although nginx is down"
 echo "   not restarted; timeline:"
 q "select '   ' || e.kind || ': ' || e.message from incident_events e join incidents i on i.id = e.incident_id where i.status = 'open' order by e.id"
+
+[ "$(init_calls)" = "0" ] || fail "the agent called the init script for something other than a repair"
+echo "   init script calls: $($DOCKER exec "$CONTAINER" sort /var/log/nginx-init.calls | uniq -c | tr -s ' \n' ' ')"
 
 echo "PASS"

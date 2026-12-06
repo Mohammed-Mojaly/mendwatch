@@ -140,6 +140,18 @@ func (c *Checker) process(ctx context.Context, s detector.Service, units map[str
 		}
 	}
 
+	if s.PidFile == "" && s.MainBinary != "" {
+		pids, conclusive := fsys.FindExe(procs(), s.MainBinary)
+		if len(pids) > 0 {
+			r.State, r.PID = protocol.StateRunning, pids[0]
+			return r
+		}
+		if conclusive && len(s.StatusCmd) == 0 {
+			r.State, r.Reason = protocol.StateStopped, "no process"
+			return r
+		}
+	}
+
 	if len(s.StatusCmd) > 0 {
 		res := c.Runner.Run(ctx, cmdTimeout, s.StatusCmd...)
 		switch {

@@ -55,27 +55,24 @@ func (Detector) Services(env detector.Env) ([]detector.Service, error) {
 	return out, nil
 }
 
-func initCmds(script string, reload bool) (status, restart, rel []string) {
-	status = []string{script, "status"}
-	restart = []string{script, "restart"}
-	if reload {
-		rel = []string{script, "reload"}
-	}
-	return
-}
-
+// base controls a service through its init script but never asks the script
+// for status. aaPanel's scripts do not follow LSB exit codes: nginx's "status"
+// exits 1 while running and 0 when stopped, and /etc/init.d/bt always exits 0.
+// Every call to the nginx script also rewrites nginx.conf with sed. State
+// comes from the pid file, the process table or a systemd unit instead.
 func base(svcName, kind, script string, reload bool) detector.Service {
-	st, rs, rl := initCmds(script, reload)
-	return detector.Service{
+	s := detector.Service{
 		ID:         name + ":" + svcName,
 		Name:       svcName,
 		Kind:       kind,
 		Detector:   name,
 		InitScript: script,
-		StatusCmd:  st,
-		RestartCmd: rs,
-		ReloadCmd:  rl,
+		RestartCmd: []string{script, "restart"},
 	}
+	if reload {
+		s.ReloadCmd = []string{script, "reload"}
+	}
+	return s
 }
 
 func nginx(fs procfs.FS) (detector.Service, bool) {
@@ -83,13 +80,14 @@ func nginx(fs procfs.FS) (detector.Service, bool) {
 	if !fs.Exists(script) {
 		return detector.Service{}, false
 	}
+	const conf = "/www/server/nginx/conf/nginx.conf"
 	s := base("nginx", detector.KindNginx, script, true)
-	s.TestCmd = []string{script, "configtest"}
 	s.MainBinary = "/www/server/nginx/sbin/nginx"
-	s.Version = versionFile(fs, "/www/server/nginx/version.pl") // UNVERIFIED: aaPanel version marker file
-	// UNVERIFIED default; the pid directive in nginx.conf wins when present.
+	// The binary, not "configtest": the init script edits nginx.conf on every call.
+	s.TestCmd = []string{s.MainBinary, "-t", "-c", conf}
+	s.Version = versionFile(fs, "/www/server/nginx/version.pl")
 	s.PidFile = "/www/server/nginx/logs/nginx.pid"
-	if p := directive(fs, "/www/server/nginx/conf/nginx.conf", "pid", " "); p != "" {
+	if p := directive(fs, conf, "pid", " "); p != "" {
 		s.PidFile = resolve("/www/server/nginx", p)
 	}
 	return s, true
@@ -133,8 +131,8 @@ func phpFPM(fs procfs.FS) []detector.Service {
 		dir := serverDir + "/php/" + nn
 		s := base("php-fpm-"+nn, detector.KindPHPFPM, script, true)
 		s.Version = nn[:1] + "." + nn[1:]
-		s.TestCmd = []string{script, "configtest"}
 		s.MainBinary = dir + "/sbin/php-fpm"
+		s.TestCmd = []string{s.MainBinary, "-t", "-y", dir + "/etc/php-fpm.conf"}
 		// UNVERIFIED default; the pid setting in php-fpm.conf wins when present.
 		s.PidFile = dir + "/var/run/php-fpm.pid"
 		if p := directive(fs, dir+"/etc/php-fpm.conf", "pid", "="); p != "" {
@@ -197,7 +195,7 @@ func simple(fs procfs.FS, script, kind, binary string) (detector.Service, bool) 
 	return s, true
 }
 
-// UNVERIFIED: aaPanel's Docker manager. Docker is never restarted automatically.
+// Docker from the distribution (/etc/init.d/docker next to docker.service). Docker is never restarted automatically.
 func docker(fs procfs.FS) (detector.Service, bool) {
 	p := initDir + "/docker"
 	if !fs.Exists(p) {
@@ -205,17 +203,20 @@ func docker(fs procfs.FS) (detector.Service, bool) {
 	}
 	s := base("docker", detector.KindDocker, p, false)
 	s.MainBinary = "/usr/bin/dockerd"
+	s.Unit = "docker.service"
 	s.Protected = true
 	return s, true
 }
 
-// UNVERIFIED: the panel's own service script /etc/init.d/bt. Never restarted automatically.
+// The panel's own service script /etc/init.d/bt (verified on aaPanel, Ubuntu 26.04). Never restarted automatically.
 func panel(fs procfs.FS) (detector.Service, bool) {
 	p := initDir + "/bt"
 	if !fs.Exists(p) {
 		return detector.Service{}, false
 	}
 	s := base("panel", detector.KindPanel, p, false)
+	// Recent aaPanel runs the panel as btpanel.service; without it the state is unknown.
+	s.Unit = "btpanel.service"
 	s.Protected = true
 	return s, true
 }

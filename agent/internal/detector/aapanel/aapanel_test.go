@@ -38,17 +38,17 @@ func TestServices(t *testing.T) {
 
 	ng := byID["aapanel:nginx"]
 	if ng.Kind != "nginx" || ng.Version != "1.24.0" || ng.PidFile != "/www/server/nginx/logs/nginx.pid" ||
-		!slices.Equal(ng.TestCmd, []string{"/etc/init.d/nginx", "configtest"}) ||
+		!slices.Equal(ng.TestCmd, []string{"/www/server/nginx/sbin/nginx", "-t", "-c", "/www/server/nginx/conf/nginx.conf"}) ||
 		!slices.Equal(ng.RestartCmd, []string{"/etc/init.d/nginx", "restart"}) ||
 		!slices.Equal(ng.ReloadCmd, []string{"/etc/init.d/nginx", "reload"}) ||
-		!slices.Equal(ng.StatusCmd, []string{"/etc/init.d/nginx", "status"}) || ng.Protected {
+		ng.StatusCmd != nil || ng.Protected {
 		t.Fatalf("nginx = %+v", ng)
 	}
 
 	php := byID["aapanel:php-fpm-82"]
 	if php.Kind != "php-fpm" || php.Version != "8.2" || php.Name != "php-fpm-82" ||
 		php.PidFile != "/www/server/php/82/run/php-fpm.pid" ||
-		!slices.Equal(php.TestCmd, []string{"/etc/init.d/php-fpm-82", "configtest"}) ||
+		!slices.Equal(php.TestCmd, []string{"/www/server/php/82/sbin/php-fpm", "-t", "-y", "/www/server/php/82/etc/php-fpm.conf"}) ||
 		len(php.Probes) != 1 || php.Probes[0].Address != "/tmp/php-cgi-82.sock" {
 		t.Fatalf("php 82 = %+v", php)
 	}
@@ -63,7 +63,7 @@ func TestServices(t *testing.T) {
 	if r := byID["aapanel:redis"]; r.PidFile != "/www/server/redis/redis.pid" {
 		t.Fatalf("redis = %+v", r)
 	}
-	if p := byID["aapanel:panel"]; !p.Protected || p.Kind != "aapanel" {
+	if p := byID["aapanel:panel"]; !p.Protected || p.Kind != "aapanel" || p.Unit != "btpanel.service" || p.StatusCmd != nil {
 		t.Fatalf("panel = %+v", p)
 	}
 }
