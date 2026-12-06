@@ -51,6 +51,9 @@ func (c Config) Validate() error {
 	default:
 		return errors.New("encryption must be none, starttls or tls")
 	}
+	if c.Encryption == EncryptionTLS && c.Port == 587 {
+		return errors.New("port 587 uses STARTTLS; choose starttls, or tls with port 465")
+	}
 	if _, err := mail.ParseAddress(c.From); err != nil {
 		return fmt.Errorf("invalid from address: %w", err)
 	}

@@ -150,6 +150,10 @@ func TestSMTPConfigValidation(t *testing.T) {
 	if bad.Validate() == nil {
 		t.Fatal("bad recipient accepted")
 	}
+	implicitOn587 := smtp.Config{Host: "h", Port: 587, Encryption: smtp.EncryptionTLS, From: "x@y.z", Recipients: []string{"a@b.c"}}
+	if implicitOn587.Validate() == nil {
+		t.Fatal("implicit TLS on port 587 accepted")
+	}
 }
 
 func TestTelegramSendAndDetect(t *testing.T) {

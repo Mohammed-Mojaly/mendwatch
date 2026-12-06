@@ -59,6 +59,10 @@ const templates: Template[] = [
 
     ['host and port are required', 'الخادم والمنفذ مطلوبان'],
     ['encryption must be none, starttls or tls', 'التشفير يجب أن يكون none أو starttls أو tls'],
+    [
+        'port 587 uses STARTTLS; choose starttls, or tls with port 465',
+        'المنفذ 587 يستخدم STARTTLS؛ اختر starttls، أو tls مع المنفذ 465',
+    ],
     ['at least one recipient is required', 'مطلوب مستلم واحد على الأقل'],
     ['invalid recipient :value', 'مستلم غير صحيح :value'],
     ['invalid from address: :value', 'عنوان المرسل غير صحيح: :value'],
