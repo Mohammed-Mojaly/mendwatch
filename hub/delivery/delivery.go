@@ -106,9 +106,9 @@ func SendTest(ctx context.Context, ch *models.NotificationChannel) error {
 	if err != nil {
 		return err
 	}
-	subject, body := notify.Render(notify.Alert{Event: notify.EventTest, Severity: "info", Server: ch.Name, At: date.Now(ctx)}, ch.Language)
+	msg := render(ctx, notify.Alert{Event: notify.EventTest, Severity: "info", Server: ch.Name, At: date.Now(ctx)})
 	for _, r := range Recipients(ch, cfg) {
-		if err := n.Send(ctx, notify.Message{Recipient: r.Address, Subject: subject, Text: body}); err != nil {
+		if err := n.Send(ctx, notify.Message{Recipient: r.Address, Subject: msg.Subject, Text: msg.Text, HTML: msg.HTML}); err != nil {
 			recordFailure(ctx, ch, err)
 			return err
 		}
@@ -162,7 +162,7 @@ func Send(ctx context.Context, deliveryID int64) error {
 		return model.Update(ctx, &d, db.Values{"status": "failed", "error": err.Error()})
 	}
 
-	sendErr := n.Send(ctx, notify.Message{Recipient: d.Recipient, Subject: d.Subject, Text: d.Body})
+	sendErr := n.Send(ctx, notify.Message{Recipient: d.Recipient, Subject: d.Subject, Text: d.Body, HTML: d.HTML})
 	now := date.Now(ctx)
 	if sendErr == nil {
 		if err := model.Update(ctx, &d, db.Values{"status": "sent", "attempts": d.Attempts + 1, "sent_at": now, "error": ""}); err != nil {
@@ -226,12 +226,12 @@ func alertFallback(ctx context.Context, failed *models.NotificationChannel) {
 		if err != nil {
 			continue
 		}
-		subject, body := notify.Render(notify.Alert{
+		msg := render(ctx, notify.Alert{
 			Event: notify.EventChannelDown, Severity: "critical", Server: failed.Name,
 			What: failed.LastError, Reason: fmt.Sprintf("%d consecutive failures", alerting.UnhealthyAfter), At: date.Now(ctx),
-		}, ch.Language)
+		})
 		for _, r := range Recipients(ch, cfg) {
-			if err := n.Send(ctx, notify.Message{Recipient: r.Address, Subject: subject, Text: body}); err != nil {
+			if err := n.Send(ctx, notify.Message{Recipient: r.Address, Subject: msg.Subject, Text: msg.Text, HTML: msg.HTML}); err != nil {
 				slog.WarnContext(ctx, "fallback alert failed", "channel", ch.ID, "err", err)
 			}
 		}

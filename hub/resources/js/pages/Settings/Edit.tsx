@@ -80,7 +80,6 @@ export default function SettingsEdit({ settings, release_url }: Props) {
                                     id="hub_url"
                                     type="url"
                                     className="input"
-                                    dir="ltr"
                                     value={d.hub_url}
                                     onChange={(e) => form.setData('hub_url', e.target.value)}
                                     required
@@ -105,9 +104,7 @@ export default function SettingsEdit({ settings, release_url }: Props) {
                             {release_url && (
                                 <div>
                                     <span className="label">{t('settings.releaseUrl')}</span>
-                                    <p className="font-mono text-xs break-all text-slate-600" dir="ltr">
-                                        {release_url}
-                                    </p>
+                                    <p className="font-mono text-xs break-all text-slate-600">{release_url}</p>
                                 </div>
                             )}
                         </div>

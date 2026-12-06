@@ -103,7 +103,7 @@ function ServicesTable({
                                     )}
                                     {!svc.present && <Badge>{t('services.missing')}</Badge>}
                                 </div>
-                                <div className="text-xs text-slate-500" dir="ltr">
+                                <div className="text-xs text-slate-500">
                                     <span className="inline-block">
                                         {svc.kind}
                                         {svc.version ? ` ${svc.version}` : ''}
@@ -115,15 +115,14 @@ function ServicesTable({
                                 <ServiceStateBadge state={svc.state} />
                                 {svc.state_changed_at && (
                                     <div className="mt-1 text-xs text-slate-400">
-                                        {t('services.since', { time: formatRelative(svc.state_changed_at, t.locale) })}
+                                        {t('services.since', { time: formatRelative(svc.state_changed_at) })}
                                     </div>
                                 )}
                             </td>
                             <td className="text-xs whitespace-nowrap text-slate-600 tabular-nums">
                                 {svc.last_sample_at ? (
                                     <>
-                                        {formatNumber(svc.cpu_percent, t.locale)}% ·{' '}
-                                        {formatBytes(svc.memory_bytes, t.locale)}
+                                        {formatNumber(svc.cpu_percent)}% · {formatBytes(svc.memory_bytes)}
                                     </>
                                 ) : (
                                     '—'
@@ -271,7 +270,6 @@ function SettingsForm({ server, groups }: { server: Server; groups: ServerGroup[
                         id="srv-units"
                         className="input font-mono"
                         rows={3}
-                        dir="ltr"
                         value={form.data.custom_units}
                         onChange={(e) => form.setData('custom_units', e.target.value)}
                     />
@@ -324,7 +322,7 @@ export default function ServerShow({
                 title={server.name}
                 back={{ href: '/servers', label: t('nav.servers') }}
                 description={
-                    <span dir="ltr" className="inline-block">
+                    <span className="inline-block">
                         {[server.hostname, server.os_pretty].filter(Boolean).join(' · ')}
                     </span>
                 }
@@ -389,11 +387,11 @@ export default function ServerShow({
                 <Card title={t('server.overview')}>
                     {snap ? (
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                            <Stat label={t('servers.cpu')}>{formatNumber(snap.cpu_percent, t.locale)}%</Stat>
-                            <Stat label={t('servers.memory')}>{formatNumber(snap.mem_percent, t.locale)}%</Stat>
-                            <Stat label={t('servers.swap')}>{formatNumber(snap.swap_percent, t.locale)}%</Stat>
-                            <Stat label={t('servers.load')}>{formatNumber(snap.load1, t.locale, 2)}</Stat>
-                            <Stat label={t('servers.disk')}>{formatNumber(snap.disk_percent, t.locale)}%</Stat>
+                            <Stat label={t('servers.cpu')}>{formatNumber(snap.cpu_percent)}%</Stat>
+                            <Stat label={t('servers.memory')}>{formatNumber(snap.mem_percent)}%</Stat>
+                            <Stat label={t('servers.swap')}>{formatNumber(snap.swap_percent)}%</Stat>
+                            <Stat label={t('servers.load')}>{formatNumber(snap.load1, 2)}</Stat>
+                            <Stat label={t('servers.disk')}>{formatNumber(snap.disk_percent)}%</Stat>
                             <Stat label={t('server.uptime')}>{formatSeconds(snap.uptime_seconds)}</Stat>
                         </div>
                     ) : (
@@ -402,25 +400,25 @@ export default function ServerShow({
                     <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
                         <DescriptionList
                             items={[
-                                [t('server.hostname'), <span dir="ltr">{server.hostname || '—'}</span>],
+                                [t('server.hostname'), <span>{server.hostname || '—'}</span>],
                                 [
                                     t('servers.os'),
                                     server.os_pretty ||
                                         [server.os_name, server.os_version].filter(Boolean).join(' ') ||
                                         '—',
                                 ],
-                                [t('server.kernel'), <span dir="ltr">{server.kernel || '—'}</span>],
+                                [t('server.kernel'), <span>{server.kernel || '—'}</span>],
                                 [t('server.arch'), server.arch || '—'],
                                 [t('server.agentVersion'), server.agent_version || '—'],
                                 [t('server.systemd'), server.systemd_version || '—'],
                                 [t('server.detectors'), (server.detectors ?? []).join(', ') || '—'],
                                 [
                                     t('server.lastSeen'),
-                                    <span title={formatDateTime(server.last_seen_at, t.locale)}>
-                                        {formatRelative(server.last_seen_at, t.locale)}
+                                    <span title={formatDateTime(server.last_seen_at)}>
+                                        {formatRelative(server.last_seen_at)}
                                     </span>,
                                 ],
-                                [t('server.bootTime'), formatDateTime(server.boot_time, t.locale)],
+                                [t('server.bootTime'), formatDateTime(server.boot_time)],
                             ]}
                         />
                         {snap?.disks && snap.disks.length > 0 && (
@@ -429,13 +427,10 @@ export default function ServerShow({
                                 <ul className="space-y-2">
                                     {snap.disks.map((d) => (
                                         <li key={d.mount} className="flex items-center justify-between gap-3 text-sm">
-                                            <span className="truncate font-mono text-xs text-slate-700" dir="ltr">
-                                                {d.mount}
-                                            </span>
+                                            <span className="truncate font-mono text-xs text-slate-700">{d.mount}</span>
                                             <span className="flex items-center gap-3">
-                                                <span className="text-xs text-slate-500 tabular-nums" dir="ltr">
-                                                    {formatBytes(d.used_bytes, t.locale)} /{' '}
-                                                    {formatBytes(d.total_bytes, t.locale)}
+                                                <span className="text-xs text-slate-500 tabular-nums">
+                                                    {formatBytes(d.used_bytes)} / {formatBytes(d.total_bytes)}
                                                 </span>
                                                 <Meter value={d.percent} />
                                             </span>
@@ -486,7 +481,7 @@ export default function ServerShow({
                                             </span>
                                             <IncidentStatusBadge status={i.status} />
                                             <span className="text-xs whitespace-nowrap text-slate-500">
-                                                {formatRelative(i.opened_at, t.locale)}
+                                                {formatRelative(i.opened_at)}
                                             </span>
                                         </Link>
                                     </li>
@@ -568,9 +563,9 @@ export default function ServerShow({
                                         <tr key={c.id}>
                                             <td
                                                 className="text-xs whitespace-nowrap text-slate-500"
-                                                title={formatDateTime(c.created_at, t.locale)}
+                                                title={formatDateTime(c.created_at)}
                                             >
-                                                {formatRelative(c.created_at, t.locale)}
+                                                {formatRelative(c.created_at)}
                                             </td>
                                             <td className="text-xs">{t.dynamic(`action.${c.action}`, c.action)}</td>
                                             <td className="font-mono text-xs">{c.service_key || '—'}</td>

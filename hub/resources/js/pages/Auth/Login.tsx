@@ -30,7 +30,6 @@ export default function Login() {
                                 autoComplete="username"
                                 required
                                 autoFocus
-                                dir="ltr"
                             />
                         </Field>
                         <Field label={t('common.password')} htmlFor="password" error={errors.password}>

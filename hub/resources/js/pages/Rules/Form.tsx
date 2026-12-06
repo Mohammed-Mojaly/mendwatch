@@ -3,7 +3,6 @@ import type { FormEvent } from 'react';
 import { IconPlus, IconX } from '@/components/icons';
 import { Alert, Card, Checkbox, Field, PageHeader } from '@/components/ui';
 import { useT } from '@/i18n';
-import { translateError } from '@/i18n/errors';
 import { prettyDuration } from '@/lib/format';
 import { describeAction, describeCondition, describeTarget, metricLabel } from '@/lib/rules';
 import type { RuleDefinition, RuleRow, ScopeOption } from '@/types';
@@ -201,7 +200,7 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
             />
 
             <form onSubmit={submit} className="max-w-4xl space-y-6">
-                {errors.definition && <Alert tone="red">{translateError(errors.definition, t.locale)}</Alert>}
+                {errors.definition && <Alert tone="red">{errors.definition}</Alert>}
 
                 <Card title={t('rf.general')}>
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -334,7 +333,6 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
                                 <select
                                     id="op"
                                     className="input font-mono"
-                                    dir="ltr"
                                     value={d.op}
                                     onChange={(e) => form.setData('op', e.target.value)}
                                 >
@@ -385,7 +383,6 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
                                 <input
                                     id="mount"
                                     className="input font-mono"
-                                    dir="ltr"
                                     placeholder="/"
                                     value={d.mount}
                                     onChange={(e) => form.setData('mount', e.target.value)}
@@ -396,7 +393,6 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
                             <input
                                 id="for"
                                 className="input font-mono"
-                                dir="ltr"
                                 placeholder="1m"
                                 value={d.for}
                                 onChange={(e) => form.setData('for', e.target.value)}
@@ -471,7 +467,6 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
                                                 </span>
                                                 <input
                                                     className={`input font-mono ${durationError(step) ? 'input-error' : ''}`}
-                                                    dir="ltr"
                                                     value={step}
                                                     placeholder="30s"
                                                     aria-label={`${t('rf.backoff')} ${i + 1}`}
@@ -527,7 +522,6 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
                             <input
                                 id="cooldown"
                                 className="input font-mono"
-                                dir="ltr"
                                 placeholder="10m"
                                 value={d.cooldown}
                                 onChange={(e) => form.setData('cooldown', e.target.value)}
@@ -594,9 +588,7 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
                     <Link href="/rules" className="btn btn-secondary">
                         {t('common.cancel')}
                     </Link>
-                    {errors.definition && (
-                        <span className="text-sm text-red-600">{translateError(errors.definition, t.locale)}</span>
-                    )}
+                    {errors.definition && <span className="text-sm text-red-600">{errors.definition}</span>}
                 </div>
             </form>
         </>

@@ -6,7 +6,6 @@ import {
     IconBell,
     IconChevronDown,
     IconDashboard,
-    IconGlobe,
     IconGroups,
     IconLogo,
     IconLogout,
@@ -14,14 +13,13 @@ import {
     IconRules,
     IconServer,
     IconSettings,
+    IconTemplate,
     IconUsers,
     IconX,
 } from '@/components/icons';
 import { Toasts } from '@/components/Toasts';
 import { cx } from '@/components/ui';
-import { type TranslationKey, useLocale, useT } from '@/i18n';
-import type { Locale } from '@/types';
-import { useDocumentLocale } from './useDocumentLocale';
+import { type TranslationKey, useT } from '@/i18n';
 
 interface NavItem {
     href: string;
@@ -51,6 +49,12 @@ const sections: { label: TranslationKey; items: NavItem[] }[] = [
         items: [
             { href: '/rules', label: 'nav.rules', icon: IconRules, match: prefix('/rules') },
             { href: '/channels', label: 'nav.channels', icon: IconBell, match: prefix('/channels') },
+            {
+                href: '/notification-templates',
+                label: 'nav.templates',
+                icon: IconTemplate,
+                match: prefix('/notification-templates'),
+            },
             { href: '/groups', label: 'nav.groups', icon: IconGroups, match: prefix('/groups') },
         ],
     },
@@ -63,10 +67,6 @@ const sections: { label: TranslationKey; items: NavItem[] }[] = [
         ],
     },
 ];
-
-export function switchLocale(locale: Locale) {
-    router.post('/locale', { locale }, { preserveScroll: true, preserveState: true });
-}
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const t = useT();
@@ -117,24 +117,6 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 ))}
             </nav>
         </div>
-    );
-}
-
-function LanguageSwitch() {
-    const t = useT();
-    const locale = useLocale();
-    const other: Locale = locale === 'ar' ? 'en' : 'ar';
-    return (
-        <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => switchLocale(other)}
-            title={t('user.language')}
-            lang={other}
-        >
-            <IconGlobe size={16} />
-            {t(other === 'ar' ? 'lang.ar' : 'lang.en')}
-        </button>
     );
 }
 
@@ -211,7 +193,7 @@ function UserMenu() {
                         className="flex w-full items-center gap-2 px-4 py-2 text-start text-sm text-slate-700 hover:bg-slate-50"
                         onClick={() => router.post('/logout')}
                     >
-                        <IconLogout size={16} className="rtl:-scale-x-100" />
+                        <IconLogout size={16} />
                         {t('user.logout')}
                     </button>
                 </div>
@@ -222,7 +204,6 @@ function UserMenu() {
 
 export default function AppLayout({ children }: { children: ReactNode }) {
     const t = useT();
-    useDocumentLocale();
     const [drawer, setDrawer] = useState(false);
 
     return (
@@ -259,7 +240,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                         <IconMenu size={20} />
                     </button>
                     <div className="flex-1" />
-                    <LanguageSwitch />
                     <UserMenu />
                 </header>
                 <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>

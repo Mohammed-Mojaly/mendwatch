@@ -36,7 +36,6 @@ export default function Setup({ hub_url }: { hub_url: string }) {
                                     className="input"
                                     autoComplete="email"
                                     required
-                                    dir="ltr"
                                 />
                             </Field>
                             <Field label={t('common.password')} htmlFor="password" error={errors.password}>
@@ -79,7 +78,6 @@ export default function Setup({ hub_url }: { hub_url: string }) {
                                     className="input"
                                     defaultValue={defaultHub}
                                     required
-                                    dir="ltr"
                                 />
                             </Field>
                         </fieldset>

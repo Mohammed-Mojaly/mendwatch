@@ -167,9 +167,7 @@ export default function Dashboard({ counts, totals, incidents, attention }: Prop
                                         <Dot tone={serverTone(s.status)} pulse={s.status === 'offline'} />
                                         <div className="min-w-0 flex-1">
                                             <p className="truncate text-sm font-medium text-slate-900">{s.name}</p>
-                                            <p className="truncate text-xs text-slate-500" dir="ltr">
-                                                {s.hostname}
-                                            </p>
+                                            <p className="truncate text-xs text-slate-500">{s.hostname}</p>
                                         </div>
                                         <div className="hidden sm:block">
                                             <Meter value={s.latest?.cpu_percent} label={t('servers.cpu')} />
@@ -210,7 +208,7 @@ export default function Dashboard({ counts, totals, incidents, attention }: Prop
                                             </p>
                                         </div>
                                         <span className="text-xs whitespace-nowrap text-slate-500">
-                                            {formatRelative(i.last_event_at, t.locale)}
+                                            {formatRelative(i.last_event_at)}
                                         </span>
                                     </Link>
                                 </li>

@@ -8,7 +8,7 @@ export function metricLabel(t: Translate, metric: string): string {
 
 export function valueLabel(t: Translate, metric: string, value: number | string): string {
     if (metric === 'service.memory_bytes' && typeof value === 'number') {
-        return formatBytes(value, t.locale);
+        return formatBytes(value);
     }
     if (typeof value === 'string') {
         return t.dynamic(`value.${value}`, value);

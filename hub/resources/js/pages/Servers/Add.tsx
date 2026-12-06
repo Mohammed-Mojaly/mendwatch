@@ -47,7 +47,7 @@ export default function ServersAdd({ groups, enrollment }: Props) {
                         }
                     >
                         <p className="mb-3 text-sm text-slate-600">{t('add.commandHint')}</p>
-                        <div className="relative rounded-md bg-slate-900 p-4 pe-24" dir="ltr">
+                        <div className="relative rounded-md bg-slate-900 p-4 pe-24">
                             <code className="block font-mono text-xs leading-relaxed break-all text-slate-100 select-all">
                                 {enrollment.command}
                             </code>
@@ -55,11 +55,8 @@ export default function ServersAdd({ groups, enrollment }: Props) {
                                 <CopyButton text={enrollment.command} />
                             </div>
                         </div>
-                        <p
-                            className="mt-3 text-sm text-slate-600"
-                            title={formatDateTime(enrollment.expires_at, t.locale)}
-                        >
-                            {t('add.expires', { time: formatRelative(enrollment.expires_at, t.locale) })}
+                        <p className="mt-3 text-sm text-slate-600" title={formatDateTime(enrollment.expires_at)}>
+                            {t('add.expires', { time: formatRelative(enrollment.expires_at) })}
                         </p>
                         {enrollment.hub_url.startsWith('http://') && (
                             <div className="mt-3">

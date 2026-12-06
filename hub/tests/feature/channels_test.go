@@ -14,7 +14,7 @@ import (
 
 func smtpForm(name, password string) url.Values {
 	return url.Values{
-		"type": {"smtp"}, "name": {name}, "language": {"en"}, "enabled": {"1"},
+		"type": {"smtp"}, "name": {name}, "enabled": {"1"},
 		"smtp[host]": {"smtp.example.com"}, "smtp[port]": {"587"}, "smtp[encryption]": {"starttls"},
 		"smtp[username]": {"alerts"}, "smtp[password]": {password}, "smtp[from]": {"alerts@example.com"},
 		"smtp[recipients][]": {"ops@example.com"},

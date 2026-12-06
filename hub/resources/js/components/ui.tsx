@@ -1,7 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { useLocale, useT } from '@/i18n';
-import { translateError } from '@/i18n/errors';
+import { useT } from '@/i18n';
 import type { Paginator } from '@/types';
 import { IconCheck, IconCopy, IconX } from './icons';
 
@@ -30,9 +29,7 @@ export function PageHeader({
                     href={back.href}
                     className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"
                 >
-                    <span aria-hidden="true" className="rtl:rotate-180">
-                        ←
-                    </span>
+                    <span aria-hidden="true">←</span>
                     {back.label}
                 </Link>
             )}
@@ -111,13 +108,12 @@ export function Field({
 }
 
 export function InputError({ message }: { message?: string }) {
-    const locale = useLocale();
     if (!message) {
         return null;
     }
     return (
         <p className="mt-1 text-xs font-medium text-red-600" role="alert">
-            {translateError(message, locale)}
+            {message}
         </p>
     );
 }
@@ -187,7 +183,7 @@ export function Toggle({
             <span
                 className={cx(
                     'inline-block size-4 rounded-full bg-white shadow-sm transition-transform',
-                    checked ? 'translate-x-4.5 rtl:-translate-x-4.5' : 'translate-x-0.5 rtl:-translate-x-0.5',
+                    checked ? 'translate-x-4.5' : 'translate-x-0.5',
                 )}
             />
         </button>

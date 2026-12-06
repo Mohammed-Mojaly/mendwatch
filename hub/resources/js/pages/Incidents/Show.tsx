@@ -61,7 +61,7 @@ function EventData({ data }: { data: Record<string, unknown> | null }) {
     );
     if (entries.length === 0) return null;
     return (
-        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500" dir="ltr">
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
             {entries.map(([k, v]) => (
                 <span key={k}>
                     <span className="text-slate-400">{k}=</span>
@@ -133,9 +133,9 @@ export default function IncidentShow({ incident, events, deliveries }: Props) {
                                             <time
                                                 className="text-xs text-slate-500 tabular-nums"
                                                 dateTime={ev.at}
-                                                title={formatRelative(ev.at, t.locale)}
+                                                title={formatRelative(ev.at)}
                                             >
-                                                {formatDateTime(ev.at, t.locale)}
+                                                {formatDateTime(ev.at)}
                                             </time>
                                         </div>
                                         {ev.message && (
@@ -178,9 +178,7 @@ export default function IncidentShow({ incident, events, deliveries }: Props) {
                                                     </div>
                                                 </td>
                                                 <td className="text-xs">{t.dynamic(`nevent.${dl.event}`, dl.event)}</td>
-                                                <td className="font-mono text-xs" dir="ltr">
-                                                    {dl.recipient}
-                                                </td>
+                                                <td className="font-mono text-xs">{dl.recipient}</td>
                                                 <td>
                                                     <Badge
                                                         tone={
@@ -203,7 +201,7 @@ export default function IncidentShow({ incident, events, deliveries }: Props) {
                                                     )}
                                                 </td>
                                                 <td className="text-xs whitespace-nowrap text-slate-500">
-                                                    {dl.sent_at ? formatRelative(dl.sent_at, t.locale) : '—'}
+                                                    {dl.sent_at ? formatRelative(dl.sent_at) : '—'}
                                                 </td>
                                             </tr>
                                         ))}
@@ -240,9 +238,9 @@ export default function IncidentShow({ incident, events, deliveries }: Props) {
                                     t('incidents.rule'),
                                     incident.kind === 'offline' ? t('incidents.offline') : incident.rule_name || '—',
                                 ],
-                                [t('incidents.opened'), formatDateTime(incident.opened_at, t.locale)],
-                                [t('incidents.lastEvent'), formatDateTime(incident.last_event_at, t.locale)],
-                                [t('incidents.resolvedAt'), formatDateTime(incident.resolved_at, t.locale)],
+                                [t('incidents.opened'), formatDateTime(incident.opened_at)],
+                                [t('incidents.lastEvent'), formatDateTime(incident.last_event_at)],
+                                [t('incidents.resolvedAt'), formatDateTime(incident.resolved_at)],
                                 [
                                     t('incidents.duration'),
                                     formatSeconds(secondsBetween(incident.opened_at, incident.resolved_at)),

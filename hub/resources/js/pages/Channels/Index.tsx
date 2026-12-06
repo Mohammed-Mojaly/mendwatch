@@ -197,35 +197,28 @@ function ChannelCard({ channel, scopes }: { channel: Channel; scopes: Scopes }) 
                     <>
                         <p className="text-slate-600">
                             <span className="text-slate-400">{t('ch.from')}: </span>
-                            <span dir="ltr">{s.from || '—'}</span>
-                            <span className="text-slate-400" dir="ltr">
+                            <span>{s.from || '—'}</span>
+                            <span className="text-slate-400">
                                 {' '}
                                 ({s.host}:{s.port})
                             </span>
                         </p>
                         <p className="truncate text-slate-600">
                             <span className="text-slate-400">{t('ch.recipients')}: </span>
-                            <span dir="ltr">{(s.recipients ?? []).join(', ') || '—'}</span>
+                            <span>{(s.recipients ?? []).join(', ') || '—'}</span>
                         </p>
                     </>
                 ) : (
                     <p className="text-slate-600">
                         <span className="text-slate-400">{t('ch.chat')}: </span>
-                        <span dir="ltr" className="font-mono text-xs">
-                            {s.chat_id || '—'}
-                        </span>
+                        <span className="font-mono text-xs">{s.chat_id || '—'}</span>
                     </p>
                 )}
-                <p className="text-slate-600">
-                    <span className="text-slate-400">{t('ch.language')}: </span>
-                    {t.dynamic(`lang.${channel.language}`, channel.language)}
-                    {channel.last_success_at && (
-                        <span className="text-slate-400">
-                            {' · '}
-                            {t('ch.lastSuccess')} {formatRelative(channel.last_success_at, t.locale)}
-                        </span>
-                    )}
-                </p>
+                {channel.last_success_at && (
+                    <p className="text-slate-400">
+                        {t('ch.lastSuccess')} {formatRelative(channel.last_success_at)}
+                    </p>
+                )}
                 {(!channel.healthy || !verified) && channel.last_error && (
                     <p className="text-red-700 md:col-span-2">
                         <span className="font-medium">{t('ch.lastError')}: </span>

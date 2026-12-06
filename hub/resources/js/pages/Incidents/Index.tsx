@@ -141,9 +141,9 @@ export default function IncidentsIndex({ incidents, filters, servers }: Props) {
                                         </td>
                                         <td
                                             className="text-xs whitespace-nowrap text-slate-500"
-                                            title={formatDateTime(i.opened_at, t.locale)}
+                                            title={formatDateTime(i.opened_at)}
                                         >
-                                            {formatRelative(i.opened_at, t.locale)}
+                                            {formatRelative(i.opened_at)}
                                         </td>
                                         <td className="text-xs whitespace-nowrap text-slate-500 tabular-nums">
                                             {formatSeconds(secondsBetween(i.opened_at, i.resolved_at))}

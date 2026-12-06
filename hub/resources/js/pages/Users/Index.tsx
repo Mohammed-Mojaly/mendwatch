@@ -49,7 +49,6 @@ export default function UsersIndex({ users }: { users: User[] | null }) {
                                                 name="email"
                                                 type="email"
                                                 className="input"
-                                                dir="ltr"
                                                 autoComplete="off"
                                                 required
                                             />
@@ -118,12 +117,10 @@ export default function UsersIndex({ users }: { users: User[] | null }) {
                                         <td className="font-medium text-slate-900">
                                             {u.name} {me?.id === u.id && <Badge tone="brand">{t('users.you')}</Badge>}
                                         </td>
-                                        <td className="text-slate-600" dir="ltr">
+                                        <td className="text-slate-600">
                                             <span className="inline-block">{u.email}</span>
                                         </td>
-                                        <td className="text-xs text-slate-500">
-                                            {formatDateTime(u.created_at, t.locale)}
-                                        </td>
+                                        <td className="text-xs text-slate-500">{formatDateTime(u.created_at)}</td>
                                         <td className="text-end">
                                             {me?.id !== u.id && (
                                                 <ConfirmButton

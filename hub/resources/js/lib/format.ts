@@ -1,10 +1,3 @@
-import type { Locale } from '@/types';
-
-/** Arabic text keeps Latin digits: they read better next to hostnames, units and IDs. */
-export function intlLocale(locale: Locale): string {
-    return locale === 'ar' ? 'ar-u-nu-latn' : 'en';
-}
-
 export function parseDate(value: string | null | undefined): Date | null {
     if (!value) {
         return null;
@@ -13,23 +6,23 @@ export function parseDate(value: string | null | undefined): Date | null {
     return Number.isNaN(d.getTime()) || d.getFullYear() < 2000 ? null : d;
 }
 
-export function formatDateTime(value: string | null | undefined, locale: Locale): string {
+export function formatDateTime(value: string | null | undefined): string {
     const d = parseDate(value);
     if (!d) {
         return '—';
     }
-    return new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'medium', timeStyle: 'short' }).format(d);
+    return new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(d);
 }
 
-export function formatTime(d: Date, locale: Locale, withDate: boolean, withSeconds = false): string {
+export function formatTime(d: Date, withDate: boolean, withSeconds = false): string {
     const opts: Intl.DateTimeFormatOptions = withDate
         ? { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }
         : { hour: '2-digit', minute: '2-digit', ...(withSeconds ? { second: '2-digit' } : {}) };
-    return new Intl.DateTimeFormat(intlLocale(locale), opts).format(d);
+    return new Intl.DateTimeFormat('en', opts).format(d);
 }
 
-export function formatDay(d: Date, locale: Locale): string {
-    return new Intl.DateTimeFormat(intlLocale(locale), { month: 'short', day: 'numeric' }).format(d);
+export function formatDay(d: Date): string {
+    return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(d);
 }
 
 const units: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -41,14 +34,14 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
     ['second', 1],
 ];
 
-export function formatRelative(value: string | null | undefined, locale: Locale, now = Date.now()): string {
+export function formatRelative(value: string | null | undefined, now = Date.now()): string {
     const d = parseDate(value);
     if (!d) {
         return '—';
     }
     const diff = (d.getTime() - now) / 1000;
     const abs = Math.abs(diff);
-    const rtf = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: 'auto' });
+    const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
     if (abs < 10) {
         return rtf.format(0, 'second');
     }
@@ -60,23 +53,23 @@ export function formatRelative(value: string | null | undefined, locale: Locale,
     return '—';
 }
 
-export function formatNumber(n: number | null | undefined, locale: Locale, digits = 1): string {
+export function formatNumber(n: number | null | undefined, digits = 1): string {
     if (n === null || n === undefined || Number.isNaN(n)) {
         return '—';
     }
-    return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: digits }).format(n);
+    return new Intl.NumberFormat('en', { maximumFractionDigits: digits }).format(n);
 }
 
-export function formatPercent(n: number | null | undefined, locale: Locale, digits = 1): string {
+export function formatPercent(n: number | null | undefined, digits = 1): string {
     if (n === null || n === undefined || Number.isNaN(n)) {
         return '—';
     }
-    return `${formatNumber(n, locale, digits)}%`;
+    return `${formatNumber(n, digits)}%`;
 }
 
 const byteUnits = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
 
-export function formatBytes(n: number | null | undefined, locale: Locale, suffix = ''): string {
+export function formatBytes(n: number | null | undefined, suffix = ''): string {
     if (n === null || n === undefined || Number.isNaN(n)) {
         return '—';
     }
@@ -87,7 +80,7 @@ export function formatBytes(n: number | null | undefined, locale: Locale, suffix
         i++;
     }
     const digits = v < 10 && i > 0 ? 1 : 0;
-    return `${formatNumber(Math.sign(n) * v, locale, digits)} ${byteUnits[i]}${suffix}`;
+    return `${formatNumber(Math.sign(n) * v, digits)} ${byteUnits[i]}${suffix}`;
 }
 
 /** Formats a span of seconds compactly, such as "3d 4h" or "12m". */

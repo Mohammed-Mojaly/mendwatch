@@ -22,7 +22,6 @@ import (
 	"app/internal/gateway"
 	"app/jobs"
 	"app/listeners"
-	"app/middleware"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -107,6 +106,5 @@ func share(r *web.Request) (inertia.Props, error) {
 		"name":   config.From(r).App.Name,
 		"status": r.Session().Get("status"),
 		"auth":   map[string]any{"user": user},
-		"locale": middleware.LocaleOf(r),
 	}, nil
 }

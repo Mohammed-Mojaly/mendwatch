@@ -168,13 +168,13 @@ export function MetricsPanel({
     const fmt = (kind: ChartDef['kind']) => (v: number) => {
         switch (kind) {
             case 'percent':
-                return `${formatNumber(v, t.locale, v < 10 ? 1 : 0)}%`;
+                return `${formatNumber(v, v < 10 ? 1 : 0)}%`;
             case 'rate':
-                return formatBytes(v, t.locale, '/s');
+                return formatBytes(v, '/s');
             case 'bytes':
-                return formatBytes(v, t.locale);
+                return formatBytes(v);
             default:
-                return formatNumber(v, t.locale, 2);
+                return formatNumber(v, 2);
         }
     };
 
@@ -199,11 +199,7 @@ export function MetricsPanel({
                             </option>
                         ))}
                     </select>
-                    <div
-                        className="inline-flex rounded-md border border-slate-300 bg-white p-0.5"
-                        role="group"
-                        dir="ltr"
-                    >
+                    <div className="inline-flex rounded-md border border-slate-300 bg-white p-0.5" role="group">
                         {RANGES.map((r) => (
                             <button
                                 key={r}
@@ -265,7 +261,6 @@ export function MetricsPanel({
                                     domain={domain}
                                     format={fmt(chart.kind)}
                                     fixedMax={chart.kind === 'percent' && service === 0 ? 100 : undefined}
-                                    locale={t.locale}
                                     emptyLabel={data ? t('charts.empty') : t('common.loading')}
                                 />
                             </div>

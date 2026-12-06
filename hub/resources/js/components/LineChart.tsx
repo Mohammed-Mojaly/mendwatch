@@ -1,6 +1,5 @@
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { formatTime } from '@/lib/format';
-import type { Locale } from '@/types';
 
 export interface ChartSeries {
     key: string;
@@ -15,7 +14,6 @@ interface Props {
     domain: [number, number];
     format: (v: number) => string;
     fixedMax?: number;
-    locale: Locale;
     height?: number;
     emptyLabel: string;
 }
@@ -44,7 +42,7 @@ function median(nums: number[]): number {
     return sorted[Math.floor(sorted.length / 2)];
 }
 
-export function LineChart({ times, series, domain, format, fixedMax, locale, height = 170, emptyLabel }: Props) {
+export function LineChart({ times, series, domain, format, fixedMax, height = 170, emptyLabel }: Props) {
     const ref = useRef<HTMLDivElement>(null);
     const [width, setWidth] = useState(0);
     const [hoverIndex, setHover] = useState<number | null>(null);
@@ -135,7 +133,7 @@ export function LineChart({ times, series, domain, format, fixedMax, locale, hei
     const flip = hover !== null && hoverX + 180 > width;
 
     return (
-        <div ref={ref} className="relative w-full select-none" dir="ltr" style={{ height }}>
+        <div ref={ref} className="relative w-full select-none" style={{ height }}>
             {width > 0 && (
                 <svg width={width} height={height} className="block" role="img">
                     {geometry.ticks.map((v, i) => (
@@ -167,7 +165,7 @@ export function LineChart({ times, series, domain, format, fixedMax, locale, hei
                             textAnchor="middle"
                             className="fill-slate-400 text-[10px] tabular-nums"
                         >
-                            {formatTime(new Date(tms), locale, geometry.withDate)}
+                            {formatTime(new Date(tms), geometry.withDate)}
                         </text>
                     ))}
                     {hasData &&
@@ -248,7 +246,7 @@ export function LineChart({ times, series, domain, format, fixedMax, locale, hei
                     style={flip ? { left: Math.max(0, hoverX - 170) } : { left: tooltipLeft }}
                 >
                     <p className="mb-1 font-medium text-slate-500 tabular-nums">
-                        {formatTime(new Date(times[hover]), locale, geometry.withDate, true)}
+                        {formatTime(new Date(times[hover]), geometry.withDate, true)}
                     </p>
                     {series.map((s) => {
                         const v = s.values[hover];

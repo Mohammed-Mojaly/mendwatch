@@ -10,6 +10,7 @@ export const en = {
     'nav.rules': 'Rules',
     'nav.channels': 'Channels',
     'nav.groups': 'Groups',
+    'nav.templates': 'Alert templates',
     'nav.settings': 'Settings',
     'nav.users': 'Users',
     'nav.audit': 'Audit log',
@@ -17,10 +18,7 @@ export const en = {
     'nav.closeMenu': 'Close menu',
 
     'user.logout': 'Log out',
-    'user.language': 'Language',
     'user.menu': 'Account menu',
-    'lang.en': 'English',
-    'lang.ar': 'العربية',
 
     'common.save': 'Save',
     'common.saving': 'Saving…',
@@ -408,7 +406,6 @@ export const en = {
     'ch.recipients': 'Recipients',
     'ch.chat': 'Chat',
     'ch.from': 'From',
-    'ch.language': 'Language',
     'ch.atLeast': '{severity} and above',
     'nevent.opened': 'Incident opened',
     'nevent.heal_succeeded': 'Repair succeeded',
@@ -420,7 +417,6 @@ export const en = {
     'cf.type': 'Channel type',
     'cf.typeLocked': 'The type cannot be changed after the channel is created.',
     'cf.name': 'Channel name',
-    'cf.language': 'Message language',
     'cf.enabled': 'Enabled',
     'cf.rate': 'Rate limit (messages per minute)',
     'cf.smtp': 'SMTP server',
@@ -495,6 +491,31 @@ export const en = {
     'error.404': 'This page could not be found.',
     'error.403': 'You are not allowed to do that.',
     'error.home': 'Back to dashboard',
+
+    'tpl.title': 'Alert templates',
+    'tpl.description':
+        'What every email and Telegram alert says. Write them in any language; an empty field uses the default.',
+    'tpl.titles': 'Event titles',
+    'tpl.titlesHint': 'Available in the templates as {{.Title}}.',
+    'tpl.messages': 'Message templates',
+    'tpl.subject': 'Email subject',
+    'tpl.text': 'Text message',
+    'tpl.textHint': 'Sent to Telegram, and as the plain-text part of emails.',
+    'tpl.html': 'Email HTML',
+    'tpl.htmlHint': 'Values are escaped automatically.',
+    'tpl.variables': 'Variables',
+    'tpl.variablesHint':
+        'Go template syntax: {{.Server}}, {{if .Service}}…{{end}}, {{upper .Severity}}, {{if eq .Severity "critical"}}…{{end}}.',
+    'tpl.preview': 'Preview',
+    'tpl.previewEvent': 'Sample event',
+    'tpl.previewEmail': 'Email',
+    'tpl.previewText': 'Telegram / text',
+    'tpl.useDefault': 'Use default',
+    'tpl.reset': 'Reset all to defaults',
+    'tpl.resetConfirm': 'Every title and template goes back to the built-in version.',
+    'tpl.save': 'Save templates',
+    'tpl.default': 'default',
+    'tpl.customised': 'customised',
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -13,23 +13,69 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"app/internal/notify"
 	"app/internal/notify/smtp"
 	"app/internal/notify/telegram"
 )
 
-func TestRenderBothLanguages(t *testing.T) {
-	a := notify.Alert{Event: notify.EventHealFailed, Severity: "critical", Server: "web-1", Service: "nginx",
-		What: "nginx is down", Action: "restart attempt 3 of 3", IncidentURL: "https://hub/incidents/7", At: time.Unix(0, 0)}
-	subj, body := notify.Render(a, "en")
-	if !strings.Contains(subj, "CRITICAL") || !strings.Contains(subj, "web-1 / nginx") || !strings.Contains(body, "https://hub/incidents/7") {
-		t.Fatalf("english render wrong:\n%s\n%s", subj, body)
+func TestDefaultTemplatesRenderEveryEvent(t *testing.T) {
+	tpl := notify.DefaultTemplates()
+	if err := tpl.Validate(); err != nil {
+		t.Fatal(err)
 	}
-	_, body = notify.Render(a, "ar")
-	if !strings.Contains(body, "فشل الإصلاح التلقائي") || !strings.Contains(body, "حرج") {
-		t.Fatalf("arabic render wrong:\n%s", body)
+	a := notify.SampleAlert(notify.EventHealFailed)
+	a.Server = "web-1 <b>"
+	r, err := tpl.Render(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Subject != "[CRITICAL] Automatic repair failed: web-1 <b> / nginx" {
+		t.Fatalf("subject %q", r.Subject)
+	}
+	if !strings.Contains(r.Text, "Reason:") || !strings.Contains(r.Text, a.IncidentURL) {
+		t.Fatalf("text:\n%s", r.Text)
+	}
+	if !strings.Contains(r.HTML, "web-1 &lt;b&gt;") || strings.Contains(r.HTML, "web-1 <b>") {
+		t.Fatal("HTML template does not escape values")
+	}
+	if !strings.Contains(r.HTML, `href="https://mendwatch.example.com/incidents/42"`) {
+		t.Fatal("HTML has no incident link")
+	}
+}
+
+func TestCustomTemplatesInAnyLanguage(t *testing.T) {
+	custom := notify.Templates{
+		Titles:  map[string]string{notify.EventOpened: "تم رصد مشكلة"},
+		Subject: `{{.Title}} - {{.Server}}`,
+		Text:    `{{.Title}}{{"\n"}}الخادم: {{.Server}}{{if eq .Severity "critical"}} (حرج){{end}}`,
+	}
+	if err := custom.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	r := custom.MustRender(notify.SampleAlert(notify.EventOpened))
+	if r.Subject != "تم رصد مشكلة - web-01" || r.Text != "تم رصد مشكلة\nالخادم: web-01 (حرج)\n" {
+		t.Fatalf("custom render: %q %q", r.Subject, r.Text)
+	}
+	if !strings.Contains(r.HTML, "تم رصد مشكلة") {
+		t.Fatal("empty HTML should fall back to the default layout with the custom title")
+	}
+}
+
+func TestBrokenTemplatesAreRefusedAndNeverBlockAlerts(t *testing.T) {
+	for _, bad := range []notify.Templates{
+		{Subject: "{{.Title"},
+		{Text: "{{.Nope}}"},
+		{HTML: "{{range}}"},
+		{Subject: strings.Repeat("x", notify.MaxSubject+1)},
+	} {
+		if bad.Validate() == nil {
+			t.Fatalf("accepted %+v", bad)
+		}
+	}
+	r := notify.Templates{Text: "{{.Nope}}"}.MustRender(notify.SampleAlert(notify.EventResolved))
+	if !strings.HasPrefix(r.Text, "[WARNING] Resolved") {
+		t.Fatalf("no fallback to defaults: %q", r.Text)
 	}
 }
 
@@ -117,10 +163,9 @@ func TestSMTPSendsOneMessagePerRecipient(t *testing.T) {
 	if err := cfg.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	subj, body := notify.Render(notify.Alert{Event: notify.EventOpened, Severity: "warning", Server: "s1"}, "ar")
 	sender := smtp.New(cfg)
 	for _, r := range cfg.Recipients {
-		if err := sender.Send(context.Background(), notify.Message{Recipient: r, Subject: subj, Text: body}); err != nil {
+		if err := sender.Send(context.Background(), notify.Message{Recipient: r, Subject: "تم رصد مشكلة", Text: "تم رصد مشكلة على s1"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -181,7 +226,7 @@ func TestTelegramSendAndDetect(t *testing.T) {
 	if err := client.New(cfg).Send(context.Background(), notify.Message{Subject: "s", Text: "b"}); err != nil {
 		t.Fatal(err)
 	}
-	if sent["chat_id"] != "-1001" || sent["text"] != "s\n\nb" {
+	if sent["chat_id"] != "-1001" || sent["text"] != "b" {
 		t.Fatalf("unexpected payload %v", sent)
 	}
 	chats, err := client.DetectChats(context.Background(), token)

@@ -61,6 +61,13 @@ export const IconBell = (p: IconProps) => (
     </Icon>
 );
 
+export const IconTemplate = (p: IconProps) => (
+    <Icon {...p}>
+        <rect x="3.5" y="5" width="17" height="14" rx="2" />
+        <path d="m4 6.5 8 6 8-6" />
+    </Icon>
+);
+
 export const IconGroups = (p: IconProps) => (
     <Icon {...p}>
         <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
@@ -96,13 +103,6 @@ export const IconLogout = (p: IconProps) => (
     <Icon {...p}>
         <path d="M14 4.5H6.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H14" />
         <path d="M10.5 12h10M17 8.5l3.5 3.5-3.5 3.5" />
-    </Icon>
-);
-
-export const IconGlobe = (p: IconProps) => (
-    <Icon {...p}>
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z" />
     </Icon>
 );
 

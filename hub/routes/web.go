@@ -16,7 +16,7 @@ import (
 	"app/handlers/enrollments"
 	"app/handlers/groups"
 	"app/handlers/incidents"
-	"app/handlers/locales"
+	"app/handlers/notificationtemplates"
 	"app/handlers/passwords"
 	"app/handlers/rescans"
 	"app/handlers/rules"
@@ -29,6 +29,7 @@ import (
 	"app/handlers/settings"
 	"app/handlers/setup"
 	"app/handlers/telegramchats"
+	"app/handlers/templatepreviews"
 	"app/handlers/users"
 	"app/middleware"
 )
@@ -36,7 +37,6 @@ import (
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/setup", setup.Create).Name("setup")
 	route.Post("/setup", setup.Store)
-	route.Post("/locale", locales.Store)
 
 	route.Middleware(middleware.RequireSetup{}, auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
@@ -71,6 +71,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/settings", settings.Edit).Name("settings.edit")
 		route.Patch("/settings", settings.Update).Name("settings.update")
+		route.Get("/notification-templates", notificationtemplates.Edit).Name("templates.edit")
+		route.Patch("/notification-templates", notificationtemplates.Update).Name("templates.update")
+		route.Delete("/notification-templates", notificationtemplates.Destroy).Name("templates.destroy")
+		route.Post("/notification-templates/previews", templatepreviews.Store).Name("templates.previews")
 		route.Patch("/password", passwords.Update).Name("password.update")
 		route.Resource("users", routing.Resource{Index: users.Index, Store: users.Store, Destroy: users.Destroy})
 		route.Get("/audit", audit.Index).Name("audit")

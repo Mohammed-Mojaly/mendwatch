@@ -66,7 +66,7 @@ var _ notify.Notifier = (*Sender)(nil)
 
 // Send posts msg to the configured chat. msg.Recipient is ignored: the chat is the recipient.
 func (s *Sender) Send(ctx context.Context, msg notify.Message) error {
-	text := msg.Subject + "\n\n" + msg.Text
+	text := msg.Text
 	if len(text) > 4000 {
 		text = text[:4000]
 	}

@@ -64,7 +64,6 @@ type NotificationChannel struct {
 	Type                string     `json:"type"`
 	Name                string     `json:"name"`
 	Config              string     `json:"-"`
-	Language            string     `json:"language" db:",default"`
 	Enabled             bool       `json:"enabled"`
 	VerifiedAt          *time.Time `json:"verified_at"`
 	Healthy             bool       `json:"healthy" db:",default"`
@@ -105,6 +104,7 @@ type NotificationDelivery struct {
 	Error                 string     `json:"error" db:",default"`
 	Subject               string     `json:"subject" db:",default"`
 	Body                  string     `json:"-" db:",default"`
+	HTML                  string     `json:"-" db:"html,default"`
 	SentAt                *time.Time `json:"sent_at"`
 	CreatedAt             time.Time  `json:"created_at"`
 	UpdatedAt             time.Time  `json:"updated_at"`

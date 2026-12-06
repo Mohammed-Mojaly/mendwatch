@@ -6,8 +6,8 @@
 
 @theme {
     --font-sans:
-        ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Arabic', Tahoma, Arial,
-        sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+        ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Tahoma, Arial, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
     --color-brand-50: #effaf8;

@@ -139,7 +139,7 @@ export default function ServersIndex({ servers, groups, filters }: Props) {
                                             >
                                                 {s.name}
                                             </Link>
-                                            <div className="text-xs text-slate-500" dir="ltr">
+                                            <div className="text-xs text-slate-500">
                                                 <span className="inline-block">{s.hostname || '—'}</span>
                                                 {s.os_pretty && (
                                                     <span className="ms-2 text-slate-400">{s.os_pretty}</span>
@@ -174,7 +174,7 @@ export default function ServersIndex({ servers, groups, filters }: Props) {
                                             </div>
                                         </td>
                                         <td className="text-xs whitespace-nowrap text-slate-500">
-                                            {formatRelative(s.last_seen_at, t.locale)}
+                                            {formatRelative(s.last_seen_at)}
                                         </td>
                                     </tr>
                                 ))}

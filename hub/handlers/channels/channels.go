@@ -24,7 +24,6 @@ import (
 type ChannelInput struct {
 	Type          string          `json:"type"`
 	Name          string          `json:"name"`
-	Language      string          `json:"language"`
 	Enabled       bool            `json:"enabled"`
 	RatePerMinute int64           `json:"rate_per_minute"`
 	SMTP          smtp.Config     `json:"smtp"`
@@ -35,7 +34,6 @@ func (f *ChannelInput) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Type, rule.Required, rule.In(delivery.TypeSMTP, delivery.TypeTelegram)),
 		rule.Field(&f.Name, rule.Required, rule.Max(120)),
-		rule.Field(&f.Language, rule.Required, rule.In("en", "ar")),
 	)
 }
 
@@ -99,7 +97,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	ch := models.NotificationChannel{Type: form.Type, Name: form.Name, Config: enc, Language: form.Language, Enabled: form.Enabled,
+	ch := models.NotificationChannel{Type: form.Type, Name: form.Name, Config: enc, Enabled: form.Enabled,
 		Healthy: true, RatePerMinute: rate(form.RatePerMinute)}
 	if err := model.Create(r, &ch); err != nil {
 		return web.Fail(err)
@@ -135,7 +133,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	values := db.Values{"name": form.Name, "language": form.Language, "enabled": form.Enabled, "config": enc,
+	values := db.Values{"name": form.Name, "enabled": form.Enabled, "config": enc,
 		"rate_per_minute": rate(form.RatePerMinute), "updated_at": date.Now(r)}
 	if changed(old, cfg) {
 		values["verified_at"] = nil

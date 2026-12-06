@@ -89,14 +89,18 @@ func QueueNotifications(ctx context.Context, incidentID, incidentEventID int64, 
 
 	var ids []int64
 	now := date.Now(ctx)
+	msg := delivery.Render(ctx, alert)
 	for _, r := range alerting.Dedupe(recipients) {
 		ch := byID[r.ChannelID]
-		subject, body := notify.Render(alert, ch.Language)
+		html := ""
+		if ch.Type == delivery.TypeSMTP {
+			html = msg.HTML
+		}
 		key := strconv.FormatInt(incidentEventID, 10) + ":" + r.Key
 		id, err := db.SelectOne[int64](ctx, `insert into notification_deliveries (notification_channel_id, incident_id, incident_event_id,
-			event, recipient, dedupe_key, status, subject, body, created_at, updated_at)
-			values (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?) on conflict (dedupe_key) do nothing returning id`,
-			ch.ID, inc.ID, incidentEventID, event, r.Address, key, subject, body, now, now)
+			event, recipient, dedupe_key, status, subject, body, html, created_at, updated_at)
+			values (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?) on conflict (dedupe_key) do nothing returning id`,
+			ch.ID, inc.ID, incidentEventID, event, r.Address, key, msg.Subject, msg.Text, html, now, now)
 		if db.IsNotFound(err) {
 			continue
 		}

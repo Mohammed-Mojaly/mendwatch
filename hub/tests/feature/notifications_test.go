@@ -56,7 +56,7 @@ func telegramChannel(t *testing.T, client *laraveltest.Client, name, chat, minSe
 		t.Fatal(err)
 	}
 	now := date.Now(ctx)
-	ch := models.NotificationChannel{Type: delivery.TypeTelegram, Name: name, Config: enc, Language: "en", Enabled: true,
+	ch := models.NotificationChannel{Type: delivery.TypeTelegram, Name: name, Config: enc, Enabled: true,
 		Healthy: true, RatePerMinute: 20, VerifiedAt: &now}
 	if err := model.Create(ctx, &ch); err != nil {
 		t.Fatal(err)

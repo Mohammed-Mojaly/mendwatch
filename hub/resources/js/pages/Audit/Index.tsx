@@ -18,13 +18,10 @@ function Details({ details }: { details: Record<string, unknown> | null }) {
     const text = JSON.stringify(details);
     return (
         <details className="max-w-md">
-            <summary className="cursor-pointer truncate font-mono text-xs text-slate-500" dir="ltr">
+            <summary className="cursor-pointer truncate font-mono text-xs text-slate-500">
                 {text.length > 80 ? `${text.slice(0, 80)}…` : text}
             </summary>
-            <pre
-                className="mt-2 max-h-64 overflow-auto rounded bg-slate-50 p-2 font-mono text-[11px] text-slate-700"
-                dir="ltr"
-            >
+            <pre className="mt-2 max-h-64 overflow-auto rounded bg-slate-50 p-2 font-mono text-[11px] text-slate-700">
                 {JSON.stringify(details, null, 2)}
             </pre>
         </details>
@@ -53,7 +50,6 @@ export default function AuditIndex({ entries, filters }: Props) {
                     <input
                         type="search"
                         className="input ps-9 font-mono"
-                        dir="ltr"
                         placeholder={t('audit.filterPlaceholder')}
                         value={action}
                         onChange={(e) => setAction(e.target.value)}
@@ -98,9 +94,9 @@ export default function AuditIndex({ entries, filters }: Props) {
                                     <tr key={e.id}>
                                         <td
                                             className="text-xs whitespace-nowrap text-slate-500"
-                                            title={formatRelative(e.created_at, t.locale)}
+                                            title={formatRelative(e.created_at)}
                                         >
-                                            {formatDateTime(e.created_at, t.locale)}
+                                            {formatDateTime(e.created_at)}
                                         </td>
                                         <td className="text-sm">
                                             {e.user?.name ?? (
@@ -119,7 +115,7 @@ export default function AuditIndex({ entries, filters }: Props) {
                                                 {e.action}
                                             </button>
                                         </td>
-                                        <td className="font-mono text-xs text-slate-600" dir="ltr">
+                                        <td className="font-mono text-xs text-slate-600">
                                             {e.subject_type
                                                 ? `${e.subject_type}${e.subject_id ? `#${e.subject_id}` : ''}`
                                                 : '—'}
@@ -127,9 +123,7 @@ export default function AuditIndex({ entries, filters }: Props) {
                                         <td>
                                             <Details details={e.details} />
                                         </td>
-                                        <td className="font-mono text-xs text-slate-500" dir="ltr">
-                                            {e.ip || '—'}
-                                        </td>
+                                        <td className="font-mono text-xs text-slate-500">{e.ip || '—'}</td>
                                     </tr>
                                 ))}
                             </tbody>

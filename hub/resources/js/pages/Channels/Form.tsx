@@ -2,7 +2,6 @@ import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 import { Alert, Card, Checkbox, Field, PageHeader } from '@/components/ui';
 import { useT } from '@/i18n';
-import { translateError } from '@/i18n/errors';
 import { formatRelative } from '@/lib/format';
 import type { Channel } from '@/types';
 
@@ -26,7 +25,6 @@ export default function ChannelForm({ channel, chats }: Props) {
     const form = useForm({
         type: channel?.type ?? 'smtp',
         name: channel?.name ?? '',
-        language: channel?.language || t.locale,
         enabled: channel?.enabled ?? true,
         rate_per_minute: channel?.rate_per_minute ?? 20,
         host: s?.host ?? '',
@@ -45,7 +43,6 @@ export default function ChannelForm({ channel, chats }: Props) {
     form.transform((data) => ({
         type: data.type,
         name: data.name,
-        language: data.language,
         enabled: data.enabled,
         rate_per_minute: Number(data.rate_per_minute) || 0,
         smtp: {
@@ -104,7 +101,7 @@ export default function ChannelForm({ channel, chats }: Props) {
 
             <div className="grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-3">
                 <form onSubmit={submit} className="space-y-6 lg:col-span-2">
-                    {configError && <Alert tone="red">{translateError(configError, t.locale)}</Alert>}
+                    {configError && <Alert tone="red">{configError}</Alert>}
 
                     <Card>
                         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -135,17 +132,6 @@ export default function ChannelForm({ channel, chats }: Props) {
                                     maxLength={120}
                                 />
                             </Field>
-                            <Field label={t('cf.language')} htmlFor="language" error={errors.language}>
-                                <select
-                                    id="language"
-                                    className="input"
-                                    value={d.language}
-                                    onChange={(e) => form.setData('language', e.target.value)}
-                                >
-                                    <option value="en">{t('lang.en')}</option>
-                                    <option value="ar">{t('lang.ar')}</option>
-                                </select>
-                            </Field>
                             <Field label={t('cf.rate')} htmlFor="rate" error={errors.rate_per_minute}>
                                 <input
                                     id="rate"
@@ -174,7 +160,6 @@ export default function ChannelForm({ channel, chats }: Props) {
                                     <input
                                         id="host"
                                         className="input"
-                                        dir="ltr"
                                         value={d.host}
                                         onChange={(e) => form.setData('host', e.target.value)}
                                         required
@@ -209,7 +194,6 @@ export default function ChannelForm({ channel, chats }: Props) {
                                     <input
                                         id="username"
                                         className="input"
-                                        dir="ltr"
                                         autoComplete="off"
                                         value={d.username}
                                         onChange={(e) => form.setData('username', e.target.value)}
@@ -237,7 +221,6 @@ export default function ChannelForm({ channel, chats }: Props) {
                                         id="from"
                                         type="email"
                                         className="input"
-                                        dir="ltr"
                                         value={d.from}
                                         onChange={(e) => form.setData('from', e.target.value)}
                                         required
@@ -261,7 +244,6 @@ export default function ChannelForm({ channel, chats }: Props) {
                                         id="recipients"
                                         rows={3}
                                         className="input"
-                                        dir="ltr"
                                         value={d.recipients}
                                         onChange={(e) => form.setData('recipients', e.target.value)}
                                         required
@@ -290,7 +272,6 @@ export default function ChannelForm({ channel, chats }: Props) {
                                         id="bot_token"
                                         type="password"
                                         className="input font-mono"
-                                        dir="ltr"
                                         autoComplete="off"
                                         placeholder={channel?.summary.has_secret ? '••••••••' : '123456:ABC-DEF…'}
                                         value={d.bot_token}
@@ -307,7 +288,6 @@ export default function ChannelForm({ channel, chats }: Props) {
                                         <input
                                             id="chat_id"
                                             className="input font-mono"
-                                            dir="ltr"
                                             value={d.chat_id}
                                             onChange={(e) => form.setData('chat_id', e.target.value)}
                                             required
@@ -339,9 +319,7 @@ export default function ChannelForm({ channel, chats }: Props) {
                                                     >
                                                         <span className="flex-1 truncate">{c.title || c.id}</span>
                                                         <span className="text-xs text-slate-400">{c.type}</span>
-                                                        <span className="font-mono text-xs text-slate-500" dir="ltr">
-                                                            {c.id}
-                                                        </span>
+                                                        <span className="font-mono text-xs text-slate-500">{c.id}</span>
                                                         <button
                                                             type="button"
                                                             className="btn btn-secondary btn-sm"
@@ -376,7 +354,7 @@ export default function ChannelForm({ channel, chats }: Props) {
                             <>
                                 <p className="mt-3 text-sm font-medium text-slate-800">
                                     {channel.verified_at
-                                        ? t('cf.verifiedAt', { time: formatRelative(channel.verified_at, t.locale) })
+                                        ? t('cf.verifiedAt', { time: formatRelative(channel.verified_at) })
                                         : t('cf.notVerified')}
                                 </p>
                                 {channel.last_error && (!channel.healthy || !channel.verified_at) && (

@@ -1,5 +1,3 @@
-export type Locale = 'en' | 'ar';
-
 export interface AuthUser {
     id: number;
     name: string;
@@ -10,7 +8,6 @@ export interface SharedProps {
     name: string;
     status?: string | null;
     auth: { user: AuthUser | null };
-    locale: Locale;
 }
 
 export interface Flash {
@@ -247,7 +244,6 @@ export interface Channel {
     /** smtp or telegram. */
     type: string;
     name: string;
-    language: string;
     enabled: boolean;
     verified_at: string | null;
     healthy: boolean;

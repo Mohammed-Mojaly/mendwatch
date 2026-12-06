@@ -155,16 +155,31 @@ func (s *Sender) build(msg notify.Message) []byte {
 	header("Date", s.now().Format(time.RFC1123Z))
 	header("Message-ID", fmt.Sprintf("<%d.%s@mendwatch>", s.now().UnixNano(), strconv.Itoa(len(msg.Recipient))))
 	header("MIME-Version", "1.0")
-	header("Content-Type", `text/plain; charset="utf-8"`)
-	header("Content-Transfer-Encoding", "base64")
+	if msg.HTML == "" {
+		header("Content-Type", `text/plain; charset="utf-8"`)
+		header("Content-Transfer-Encoding", "base64")
+		b.WriteString("\r\n")
+		writeBase64(&b, msg.Text)
+		return b.Bytes()
+	}
+	boundary := fmt.Sprintf("mendwatch-%d", s.now().UnixNano())
+	header("Content-Type", `multipart/alternative; boundary="`+boundary+`"`)
 	b.WriteString("\r\n")
-	enc := base64.StdEncoding.EncodeToString([]byte(msg.Text))
+	for _, part := range []struct{ typ, body string }{{"text/plain", msg.Text}, {"text/html", msg.HTML}} {
+		fmt.Fprintf(&b, "--%s\r\nContent-Type: %s; charset=\"utf-8\"\r\nContent-Transfer-Encoding: base64\r\n\r\n", boundary, part.typ)
+		writeBase64(&b, part.body)
+	}
+	fmt.Fprintf(&b, "--%s--\r\n", boundary)
+	return b.Bytes()
+}
+
+func writeBase64(b *bytes.Buffer, s string) {
+	enc := base64.StdEncoding.EncodeToString([]byte(s))
 	for len(enc) > 76 {
 		b.WriteString(enc[:76] + "\r\n")
 		enc = enc[76:]
 	}
 	b.WriteString(enc + "\r\n")
-	return b.Bytes()
 }
 
 // plainAuth is PLAIN auth. The standard library refuses PLAIN without TLS except on
