@@ -172,15 +172,15 @@ func (g *Gateway) Connect(w http.ResponseWriter, r *http.Request) {
 	c.run(ctx)
 }
 
-// Send queues a message to a connected agent.
-func (g *Gateway) Send(serverID int64, typ string, payload any) error {
+// Send queues a message to a connected agent and returns the message ID.
+func (g *Gateway) Send(serverID int64, typ string, payload any) (string, error) {
 	g.mu.Lock()
 	c := g.conns[serverID]
 	g.mu.Unlock()
 	if c == nil {
-		return ErrNotConnected
+		return "", ErrNotConnected
 	}
-	return c.send(typ, payload)
+	return c.sendID(typ, payload)
 }
 
 // PushPolicy sends the server's current policy if its agent is connected.
@@ -192,7 +192,8 @@ func (g *Gateway) PushPolicy(ctx context.Context, serverID int64) error {
 	if err != nil {
 		return err
 	}
-	return g.Send(serverID, protocol.TypePolicy, p)
+	_, err = g.Send(serverID, protocol.TypePolicy, p)
+	return err
 }
 
 // IsConnected reports whether the server's agent has a live connection.

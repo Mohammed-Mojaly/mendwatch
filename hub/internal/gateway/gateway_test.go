@@ -163,7 +163,7 @@ func TestConnectFlow(t *testing.T) {
 	for !g.IsConnected(9) && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if err := g.Send(9, protocol.TypeCommand, protocol.Command{Action: protocol.CommandRescan}); err != nil {
+	if _, err := g.Send(9, protocol.TypeCommand, protocol.Command{Action: protocol.CommandRescan}); err != nil {
 		t.Fatal(err)
 	}
 	if env := read(t, ctx, c); env.Type != protocol.TypeCommand {

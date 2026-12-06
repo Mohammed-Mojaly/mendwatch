@@ -174,16 +174,21 @@ func (c *agentConn) sendPolicy(p protocol.Policy) error {
 }
 
 func (c *agentConn) send(typ string, payload any) error {
+	_, err := c.sendID(typ, payload)
+	return err
+}
+
+func (c *agentConn) sendID(typ string, payload any) (string, error) {
 	env, err := protocol.NewEnvelope(typ, NewID(), time.Now(), payload)
 	if err != nil {
-		return err
+		return "", err
 	}
 	frame, err := json.Marshal(env)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if len(frame) > protocol.MaxMessageBytes {
-		return errorf("%s message too large", typ)
+		return "", errorf("%s message too large", typ)
 	}
 	if typ == protocol.TypePolicy {
 		var p protocol.Policy
@@ -193,11 +198,11 @@ func (c *agentConn) send(typ string, payload any) error {
 	}
 	select {
 	case c.out <- frame:
-		return nil
+		return env.ID, nil
 	case <-c.done:
-		return ErrNotConnected
+		return "", ErrNotConnected
 	default:
-		return errorf("send queue full")
+		return "", errorf("send queue full")
 	}
 }
 

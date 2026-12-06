@@ -1,6 +1,9 @@
 package bootstrap
 
 import (
+	"net/http"
+	"time"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -9,12 +12,15 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
+	"app/internal/gateway"
 	"app/jobs"
 	"app/listeners"
+	"app/middleware"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -26,6 +32,7 @@ func Options() laravel.Options {
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
+			Bare:     routes.Agents,
 			Channels: routes.Channels,
 			Health:   "/up",
 		},
@@ -33,8 +40,9 @@ func Options() laravel.Options {
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
-				Share:     share,
-				ErrorPage: "Error",
+				Share:          share,
+				ErrorPage:      "Error",
+				EncryptHistory: true,
 			})
 		},
 		Views: resources.Views,
@@ -48,14 +56,39 @@ func Options() laravel.Options {
 		Schedule:  commands.Schedule,
 		Listeners: listeners.All,
 		Jobs:      jobs.All,
+		Ticks:     ticks(),
 
-		Services: laravel.BuildServices(services.New),
+		Services: laravel.BuildServices(buildServices),
+	}
+}
+
+func buildServices(env *config.Env, app *laravel.App) services.Services {
+	s := services.New(env, app)
+	s.Gateway = gateway.New(actions.AgentBackend{}, gateway.Options{
+		ClientIP: func(r *http.Request) string { return web.NewRequest(r).IP() },
+	})
+	return s
+}
+
+func ticks() []laravel.Tick {
+	server := func(host laravel.Host) bool { return host.IsServer() }
+	return []laravel.Tick{
+		{Name: "detect-offline", Every: 5 * time.Second, When: server, Run: actions.DetectOffline},
+		{Name: "sync-policies", Every: 3 * time.Second, When: server, Run: actions.SyncPolicies},
+		{Name: "maintain-metrics", Every: time.Minute, Immediately: true, When: server, Run: actions.MaintainMetrics},
+		{Name: "prune-data", Every: time.Hour, Immediately: true, When: server, Run: actions.PruneData},
 	}
 }
 
 func share(r *web.Request) (inertia.Props, error) {
+	var user any
+	if u := models.CurrentUser(r); u != nil {
+		user = map[string]any{"id": u.ID, "name": u.Name, "email": u.Email}
+	}
 	return inertia.Props{
 		"name":   config.From(r).App.Name,
 		"status": r.Session().Get("status"),
+		"auth":   map[string]any{"user": user},
+		"locale": middleware.LocaleOf(r),
 	}, nil
 }

@@ -42,6 +42,7 @@ create table servers (
 	boot_time timestamptz,
 	maintenance boolean not null default false,
 	exclusive_channels boolean not null default false,
+	custom_units jsonb not null default '[]',
 	policy_version bigint not null default 0,
 	policy_hash text not null default '',
 	latest jsonb,

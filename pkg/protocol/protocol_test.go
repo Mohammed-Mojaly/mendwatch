@@ -69,3 +69,14 @@ func TestAcceptsOneVersionBehind(t *testing.T) {
 		t.Fatal("version acceptance wrong")
 	}
 }
+
+func TestPolicyCustomUnits(t *testing.T) {
+	p := Policy{CustomUnits: []string{"myapp"}}
+	if err := p.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	p.CustomUnits = make([]string, MaxCustomUnits+1)
+	if err := p.Validate(); err == nil {
+		t.Fatal("too many custom units accepted")
+	}
+}

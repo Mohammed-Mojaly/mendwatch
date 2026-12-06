@@ -25,6 +25,7 @@ const (
 	MaxSamples      = 120
 	MaxProbes       = 16
 	MaxAckIDs       = 1000
+	MaxCustomUnits  = 100
 	MaxString       = 512
 )
 
@@ -377,11 +378,16 @@ type Policy struct {
 	Maintenance         bool         `json:"maintenance"`
 	MaintenanceServices []string     `json:"maintenance_services,omitempty"`
 	AutoHealDisabled    []string     `json:"auto_heal_disabled,omitempty"`
+	// CustomUnits are extra systemd units (by name) the user asked the agent to watch.
+	CustomUnits []string `json:"custom_units,omitempty"`
 }
 
 func (p *Policy) Validate() error {
-	if len(p.Rules) > 1000 || len(p.MaintenanceServices) > MaxServices || len(p.AutoHealDisabled) > MaxServices {
+	if len(p.Rules) > 1000 || len(p.MaintenanceServices) > MaxServices || len(p.AutoHealDisabled) > MaxServices || len(p.CustomUnits) > MaxCustomUnits {
 		return errors.New("policy too large")
+	}
+	if err := boundedStrings(p.CustomUnits...); err != nil {
+		return err
 	}
 	for i := range p.Rules {
 		if err := p.Rules[i].Validate(); err != nil {
