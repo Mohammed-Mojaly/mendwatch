@@ -1,0 +1,8 @@
+# local isolated toolchain, private PostgreSQL cluster, downloads
+/.tools/
+/dist/
+*.test
+*.out
+coverage.*
+.DS_Store
+/agent/mendwatch-agent

@@ -1,0 +1,17 @@
+anacron.service                                       loaded    inactive dead    Run anacron jobs
+apache-htcacheclean.service                           loaded    active   running Disk Cache Cleaning Daemon for Apache HTTP Server
+apache2.service                                       loaded    active   running The Apache HTTP Server
+auditd.service                                        not-found inactive dead    auditd.service
+cron.service                                          loaded    active   running Regular background program processing daemon
+cups-browsed.service                                  loaded    active   running Make remote CUPS printers available locally
+cups.service                                          loaded    active   running CUPS Scheduler
+dbus.service                                          loaded    active   running D-Bus System Message Bus
+mysql.service                                         loaded    active   running MySQL Community Server
+nginx.service                                         loaded    active   running A high performance web server and a reverse proxy server
+php8.4-fpm.service                                    loaded    active   running The PHP 8.4 FastCGI Process Manager
+phpsessionclean.service                               loaded    inactive dead    Clean php session files
+postgresql.service                                    loaded    active   exited  PostgreSQL RDBMS
+postgresql@14-main.service                            loaded    active   running PostgreSQL Cluster 14-main
+postgresql@17-main.service                            loaded    active   running PostgreSQL Cluster 17-main
+redis-server.service                                  loaded    active   running Advanced key-value store
+ssh.service                                           loaded    active   running OpenBSD Secure Shell server
