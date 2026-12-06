@@ -48,6 +48,8 @@ services:
     image: mendwatch-hub:local
     restart: unless-stopped
     command: ["worker"]
+    healthcheck:
+      disable: true
     env_file: hub.env
     environment:
       DATABASE_URL: postgres://mendwatch:${POSTGRES_PASSWORD}@db:5432/mendwatch?sslmode=disable
