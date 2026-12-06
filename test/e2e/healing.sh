@@ -74,7 +74,49 @@ nginx_up || fail "nginx is not running after the repair"
 [ "$(q "select count(*) from incident_events e join incidents i on i.id = e.incident_id where i.service_key = 'aapanel:nginx' and e.kind = 'succeeded'")" -ge 1 ] || fail "no 'succeeded' in the timeline"
 echo "   restarted, incident resolved"
 
-echo "== 2. break the config and stop nginx; the agent must not restart it"
+kill_nginx() { $DOCKER exec "$CONTAINER" sh -c 'kill -9 $(cat /www/server/nginx/logs/nginx.pid) 2>/dev/null; pkill -9 nginx || true'; }
+policies() { $DOCKER exec "$CONTAINER" grep -c "policy applied" /var/log/mendwatch-agent.log || true; }
+wait_policy() { # previous count
+	i=0
+	while [ $i -lt 20 ]; do [ "$(policies)" -gt "$1" ] && { echo "   policy reached the agent in ${i}s"; return 0; }; sleep 1; i=$((i + 1)); done
+	fail "policy change did not reach the agent within 20s"
+}
+set_rule() { # enabled true|false
+	q "update rules set enabled = $1, definition = jsonb_set(definition::jsonb, '{enabled}', '$1')::jsonb, updated_at = now() where uid = 'default-down-nginx'" >/dev/null
+}
+wait_nginx() { # seconds
+	i=0
+	while [ $i -lt "$1" ]; do nginx_up && return 0; sleep 1; i=$((i + 1)); done
+	return 1
+}
+
+echo "== 2. disable the rule in the hub; the agent must stop repairing"
+before=$(policies)
+set_rule false
+wait_policy "$before"
+kill_nginx
+sleep 50
+nginx_up && fail "nginx was restarted although its rule is disabled"
+echo "   not restarted while disabled"
+before=$(policies)
+set_rule true
+wait_policy "$before"
+wait_nginx 90 || fail "nginx not restarted after the rule was enabled again"
+wait_for 60 "select count(*) from incidents where service_key = 'aapanel:nginx' and status = 'resolved'" 2 || fail "second incident not resolved"
+echo "   restarted after re-enabling"
+
+echo "== 3. stop the hub; the agent keeps healing with its cached policy"
+kill "$HUB_PID"; wait "$HUB_PID" 2>/dev/null || true; HUB_PID=""
+kill_nginx
+wait_nginx 90 || fail "nginx not restarted while the hub was down"
+echo "   restarted with the hub down"
+"$WORK/hub" >>"$WORK/hub-heal.log" 2>&1 &
+HUB_PID=$!
+for _ in $(seq 1 50); do curl -fs -o /dev/null "$HUB_URL/up" && break; sleep 0.2; done
+wait_for 60 "select count(*) from incident_events where kind = 'succeeded'" 3 || fail "events from the outage were not delivered after the hub came back"
+echo "   events queued during the outage arrived"
+
+echo "== 4. break the config and stop nginx; the agent must not restart it"
 $DOCKER exec "$CONTAINER" sh -c 'echo "this is not nginx config;" >> /www/server/nginx/conf/nginx.conf; kill -9 $(cat /www/server/nginx/logs/nginx.pid); pkill -9 nginx || true'
 wait_for 180 "select count(*) from incidents where service_key = 'aapanel:nginx' and status = 'open'" 1 || fail "no incident for the broken config"
 sleep 60
