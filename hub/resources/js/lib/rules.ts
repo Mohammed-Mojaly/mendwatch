@@ -1,0 +1,41 @@
+import type { Translate } from '@/i18n';
+import type { RuleDefinition } from '@/types';
+import { formatBytes, prettyDuration } from './format';
+
+export function metricLabel(t: Translate, metric: string): string {
+    return t.dynamic(`metric.${metric}`, metric);
+}
+
+export function valueLabel(t: Translate, metric: string, value: number | string): string {
+    if (metric === 'service.memory_bytes' && typeof value === 'number') {
+        return formatBytes(value, t.locale);
+    }
+    if (typeof value === 'string') {
+        return t.dynamic(`value.${value}`, value);
+    }
+    const unit = metric.endsWith('_percent') ? '%' : '';
+    return `${value}${unit}`;
+}
+
+export function describeCondition(t: Translate, def: RuleDefinition): string {
+    const { metric, op, value, mount } = def.when;
+    const where = mount ? ` (${mount})` : '';
+    const forPart =
+        def.for && prettyDuration(def.for) !== '0s' ? ` ${t('rules.for', { d: prettyDuration(def.for) })}` : '';
+    return `${metricLabel(t, metric)}${where} ${op} ${valueLabel(t, metric, value)}${forPart}`;
+}
+
+export function describeAction(t: Translate, def: RuleDefinition): string {
+    const action = t.dynamic(`action.${def.then}`, def.then);
+    if (def.then === 'restart' || def.then === 'reload') {
+        const kind = def.action_kind ? ` ${def.action_kind}` : '';
+        return `${action}${kind} ×${def.max_attempts ?? 1}`;
+    }
+    return action;
+}
+
+export function describeTarget(t: Translate, def: RuleDefinition): string {
+    const type = def.target?.type ?? '';
+    const label = t.dynamic(`rf.target.${type}`, type);
+    return def.target?.value ? `${label}: ${def.target.value}` : label;
+}

@@ -45,9 +45,10 @@ func Options() laravel.Options {
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
-				Share:          share,
-				ErrorPage:      "Error",
-				EncryptHistory: true,
+				Share:     share,
+				ErrorPage: "Error",
+				// The browser encrypts history only in a secure context; a hub on plain http would break navigation.
+				EncryptHistory: strings.HasPrefix(cfg.App.URL, "https://"),
 			})
 		},
 		Views: resources.Views,

@@ -1,3 +1,6 @@
+import { Head, Link } from '@inertiajs/react';
+import { useT } from '@/i18n';
+
 interface Props {
     error: {
         status: number;
@@ -6,16 +9,23 @@ interface Props {
 }
 
 export default function Error({ error }: Props) {
+    const t = useT();
+    const message =
+        error.status === 404
+            ? t('error.404')
+            : error.status === 403
+              ? t('error.403')
+              : error.message || t('error.title');
     return (
-        <>
-            <div className="flex min-h-screen items-center justify-center bg-white px-6 text-[#1b1b18]">
-                <main className="flex items-center gap-4 text-[#706f6c]">
-                    <span className="border-r border-[#1b1b18]/10 pr-4 text-lg font-medium text-[#1b1b18]">
-                        {error.status}
-                    </span>
-                    <p className="text-sm">{error.message}</p>
-                </main>
+        <div className="flex min-h-[50vh] items-center justify-center">
+            <Head title={String(error.status)} />
+            <div className="card w-full max-w-md p-8 text-center">
+                <p className="text-4xl font-semibold text-slate-300 tabular-nums">{error.status}</p>
+                <p className="mt-3 text-sm text-slate-600">{message}</p>
+                <Link href="/" className="btn btn-primary mt-6">
+                    {t('error.home')}
+                </Link>
             </div>
-        </>
+        </div>
     );
 }

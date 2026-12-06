@@ -22,6 +22,9 @@ func Index(r *web.Request) *web.Response {
 		q = q.WhereRaw("action like ?", filters.Action+"%")
 	}
 	page, err := q.Paginate(r, r.Page(50))
+	if err == nil {
+		page = page.WithQueryString()
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

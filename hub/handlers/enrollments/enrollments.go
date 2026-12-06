@@ -30,7 +30,7 @@ func Create(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Servers/Add", inertia.Props{"groups": groups, "enrollment": nil})
+	return inertia.Render("Servers/Add", inertia.Props{"groups": groups, "enrollment": r.Session().Get("enrollment")})
 }
 
 func Store(r *web.Request) *web.Response {
@@ -46,21 +46,15 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	groups, err := model.Query[models.ServerGroup]().OrderBy("name").Get(r)
-	if err != nil {
-		return web.Fail(err)
-	}
 	_ = actions.Audit(r, models.CurrentUser(r), r.IP(), "enrollment.created", "enrollment_token", fmt.Sprint(rec.ID), map[string]any{"name": form.Name})
 
 	command := actions.InstallCommand(r, settings, token)
-	return inertia.Render("Servers/Add", inertia.Props{
-		"groups": groups,
-		"enrollment": map[string]any{
-			"command":    command,
-			"token":      token,
-			"hub_url":    settings.HubURL,
-			"expires_at": rec.ExpiresAt,
-			"name":       form.Name,
-		},
+	r.Session().Flash("enrollment", map[string]any{
+		"command":    command,
+		"token":      token,
+		"hub_url":    settings.HubURL,
+		"expires_at": rec.ExpiresAt,
+		"name":       form.Name,
 	})
+	return web.Redirect("/enrollments/create")
 }

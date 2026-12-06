@@ -31,6 +31,9 @@ func Index(r *web.Request) *web.Response {
 		q = q.Where("server_id", "=", filters.Server)
 	}
 	page, err := q.Paginate(r, r.Page(25))
+	if err == nil {
+		page = page.WithQueryString()
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
