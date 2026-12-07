@@ -109,6 +109,36 @@ func TestMetricsUpdateTheServerSnapshot(t *testing.T) {
 	client.GetJSON("/servers/" + itoa(serverID) + "/metrics?range=1h").AssertOK()
 }
 
+func TestAMetricsSampleOlderThanAStateChangeKeepsTheNewState(t *testing.T) {
+	client, user := signedIn(t)
+	serverID, _ := enrolledServer(t, client, &user, nginx())
+	actions.MaintainMetrics(client.Context())
+	backend := actions.AgentBackend{}
+	ctx := client.Context()
+	now := client.Now()
+
+	if err := backend.ServiceState(ctx, serverID, protocol.ServiceState{ServiceID: "nginx", To: protocol.StateRunning, At: now}); err != nil {
+		t.Fatal(err)
+	}
+	err := backend.Metrics(ctx, serverID, protocol.Metrics{Samples: []protocol.ServerSample{{
+		TS:       now.Add(-5 * time.Second),
+		Services: []protocol.ServiceSample{{ID: "nginx", State: protocol.StateStopped, CPUPercent: 1}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("services", db.Values{"server_id": serverID, "service_key": "nginx", "state": "running", "cpu_percent": 1})
+
+	err = backend.Metrics(ctx, serverID, protocol.Metrics{Samples: []protocol.ServerSample{{
+		TS:       now.Add(5 * time.Second),
+		Services: []protocol.ServiceSample{{ID: "nginx", State: protocol.StateStopped}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("services", db.Values{"server_id": serverID, "service_key": "nginx", "state": "stopped"})
+}
+
 func TestRuleEventsOpenAndResolveIncidentsOnce(t *testing.T) {
 	client, user := signedIn(t)
 	serverID, _ := enrolledServer(t, client, &user, nginx())

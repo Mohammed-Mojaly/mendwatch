@@ -97,4 +97,25 @@ func TestDiscover(t *testing.T) {
 	}
 }
 
+func TestDiscoverProbesSkipsChildrenInAnotherCgroup(t *testing.T) {
+	fx := procfs.Fixture{Root: t.TempDir()}
+	for _, err := range []error{
+		fx.WriteFile("/proc/net/tcp", tcp4),
+		fx.AddProc(1, 0, "systemd", 0, 0, ""),
+		fx.AddProc(100, 1, "sshd", 0, 0, "", 1001),
+		fx.WriteFile("/proc/100/cgroup", "0::/system.slice/ssh.service\n"),
+		fx.AddProc(101, 100, "sshd-session", 0, 0, "", 1003),
+		fx.WriteFile("/proc/101/cgroup", "0::/user.slice/user-0.slice/session-11.scope\n"),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	svcs := []Service{{ID: "generic:ssh", Kind: "ssh", MainPID: 100}}
+	DiscoverProbes(Env{Root: fx.Root, Runner: runner.NewFake()}, svcs)
+	if p := svcs[0].Probes; len(p) != 1 || p[0].Address != "127.0.0.1:80" {
+		t.Fatalf("ssh probes %v", p)
+	}
+}
+
 var _ PanelData = stub{}

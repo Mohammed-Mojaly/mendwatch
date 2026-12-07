@@ -231,7 +231,16 @@ func DiscoverProbes(env Env, svcs []Service) {
 		}
 		var found []Probe
 		seen := map[string]bool{}
+		// Children moved to another cgroup are not the service: sshd's
+		// per-login sessions live in the user's session scope and listen on
+		// forwarded ports that vanish when the login ends.
+		group := fs.Cgroup(pid)
 		for _, p := range procfs.Tree(procs, pid) {
+			if p != pid && group != "" {
+				if g := fs.Cgroup(p); g != "" && g != group {
+					continue
+				}
+			}
 			inodes, err := fs.SocketInodes(p)
 			if err != nil {
 				env.Logger().Debug("cannot read sockets", "id", s.ID, "pid", p, "err", err)

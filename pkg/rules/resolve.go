@@ -61,7 +61,18 @@ func (c ServerContext) applies(s Scoped) bool {
 // Key identifies what a rule decides, so a more specific rule replaces a broader one.
 // Severity is part of the key so tiered rules (disk 85% warning, 95% critical) coexist.
 func Key(r Rule) string {
-	return r.Target.Type + "|" + r.Target.Value + "|" + r.When.Metric + "|" + r.When.Mount + "|" + r.Severity
+	return r.Target.Type + "|" + r.Target.Value + "|" + conditionKey(r)
+}
+
+// conditionKey is the part of Key about the condition. A numeric threshold is
+// left out, so a server can raise or lower one, but a status is kept: "down"
+// and "degraded" are different problems with rules of their own.
+func conditionKey(r Rule) string {
+	k := r.When.Metric + "|" + r.When.Mount + "|" + r.Severity
+	if r.When.Metric == MetricServiceStatus {
+		k += "|" + r.When.Value.Str
+	}
+	return k
 }
 
 // Resolve flattens scoped rules into the final list for one server.
@@ -143,7 +154,7 @@ func ForService(rs []Rule, s Subject) []Rule {
 		if !r.Enabled || !IsServiceMetric(r.When.Metric) || !r.Target.Matches(s) {
 			continue
 		}
-		k := r.When.Metric + "|" + r.When.Mount + "|" + r.Severity
+		k := conditionKey(r)
 		cur, ok := best[k]
 		if !ok || targetRank(r.Target.Type) > targetRank(cur.Target.Type) ||
 			(targetRank(r.Target.Type) == targetRank(cur.Target.Type) && r.ID < cur.ID) {

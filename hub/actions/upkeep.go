@@ -111,9 +111,13 @@ func IngestMetrics(ctx context.Context, serverID int64, m protocol.Metrics) erro
 		if _, ok := serviceIDs[svc.ID]; !ok {
 			continue
 		}
+		// A sample taken before the last state change (sent by the agent as its
+		// own message) is older news: keep its usage, not its state.
 		_, err := db.Exec(ctx, `update services set cpu_percent = ?, memory_bytes = ?, last_sample_at = ?,
-			state = ?, state_changed_at = case when state <> ? then ? else state_changed_at end where server_id = ? and service_key = ?`,
-			svc.CPUPercent, int64(svc.MemoryBytes), latest.TS, svc.State, svc.State, latest.TS, serverID, svc.ID)
+			state = case when state_changed_at is null or ? >= state_changed_at then ? else state end,
+			state_changed_at = case when state <> ? and (state_changed_at is null or ? >= state_changed_at) then ? else state_changed_at end
+			where server_id = ? and service_key = ?`,
+			svc.CPUPercent, int64(svc.MemoryBytes), latest.TS, latest.TS, svc.State, svc.State, latest.TS, latest.TS, serverID, svc.ID)
 		if err != nil {
 			return err
 		}

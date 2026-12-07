@@ -121,6 +121,15 @@ func Tree(procs map[int]Proc, pid int) []int {
 	return out
 }
 
+// Cgroup returns the contents of /proc/<pid>/cgroup, or "" when unreadable.
+func (fs FS) Cgroup(pid int) string {
+	b, err := fs.ReadFile(fmt.Sprintf("/proc/%d/cgroup", pid))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
 // ReadPidFile returns the PID stored in a PID file.
 func (fs FS) ReadPidFile(p string) (int, error) {
 	b, err := fs.ReadFile(p)

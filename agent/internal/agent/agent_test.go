@@ -154,3 +154,31 @@ func TestLoopHealsStoppedService(t *testing.T) {
 	a.ApplyPolicy(protocol.Policy{Version: 42})
 	waitFor(t, "policy", func() bool { return h.Policy().Version == 42 })
 }
+
+// A check cut short by shutdown must not be reported as the services failing.
+func TestCycleIgnoresChecksInterruptedByShutdown(t *testing.T) {
+	fx := procfs.Fixture{Root: t.TempDir()}
+	run := runner.NewFake()
+	run.Handler = func([]string) (runner.Result, bool) {
+		return runner.Result{ExitCode: -1, Err: context.Canceled}, true
+	}
+	ev := &events{}
+	p := &pub{}
+	a := &Agent{
+		Root:      fx.Root,
+		Runner:    run,
+		Healer:    healer.New(clock.Real{}, run, ev, nil, protocol.Policy{}),
+		Checker:   &health.Checker{Root: fx.Root, Runner: run},
+		Collector: collector.New(fx.Root),
+		Publisher: p,
+		services:  []detector.Service{{ID: "generic:nginx", Kind: "nginx", Detector: "generic", Unit: "nginx.service"}},
+		states:    map[string]string{"generic:nginx": protocol.StateRunning},
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	a.cycle(ctx, time.Now(), true)
+
+	if len(p.states) != 0 || p.metrics != 0 || a.states["generic:nginx"] != protocol.StateRunning {
+		t.Fatalf("published states %v metrics %d, state %s", p.states, p.metrics, a.states["generic:nginx"])
+	}
+}

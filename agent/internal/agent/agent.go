@@ -197,6 +197,11 @@ func (a *Agent) cycle(ctx context.Context, now time.Time, sample bool) {
 	a.mu.Unlock()
 
 	results := a.Checker.Check(ctx, svcs)
+	if ctx.Err() != nil {
+		// The agent is stopping: probes and systemctl calls were cut short, so
+		// their failures say nothing about the services.
+		return
+	}
 	for _, s := range svcs {
 		r := results[s.ID]
 		prev, seen := a.states[s.ID]

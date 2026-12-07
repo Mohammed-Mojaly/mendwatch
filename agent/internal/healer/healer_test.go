@@ -184,12 +184,42 @@ func TestBrokenConfigNeverRestarts(t *testing.T) {
 	if ev.Reason != ReasonConfigInvalid || ev.Severity != rules.SeverityCritical || ev.Message == "" {
 		t.Fatalf("event %+v", ev)
 	}
-	// Cooldown (10 min): nothing more happens.
-	for d := 31 * time.Second; d < 30*time.Second+10*time.Minute; d += 10 * time.Second {
+	// While the config stays broken it is re-tested every ConfigRecheck,
+	// quietly: no restart and no new event.
+	for d := 31 * time.Second; d <= 5*time.Minute; d += 10 * time.Second {
 		f.at(d, down)
 	}
-	if f.restarts() != 0 || len(f.sink.kinds()) != 2 || f.run.Count(testNginx...) != 1 {
-		t.Fatalf("acted during cooldown: %v", f.sink.kinds())
+	if f.restarts() != 0 || len(f.sink.kinds()) != 2 || f.run.Count(testNginx...) != 9 { // 30s, then 61s, 91s … 271s
+		t.Fatalf("while broken: restarts %d, events %v, tests %d", f.restarts(), f.sink.kinds(), f.run.Count(testNginx...))
+	}
+
+	// The admin fixes the config: the next re-test passes and nginx is
+	// restarted as the first real attempt.
+	f.run.Set(runner.Result{Output: "syntax is ok"}, testNginx...)
+	f.at(5*time.Minute+30*time.Second, down)
+	if f.restarts() != 1 {
+		t.Fatalf("restarts %d after the config was fixed", f.restarts())
+	}
+	f.at(5*time.Minute+35*time.Second, up)
+	eq(t, f.sink.kinds(), protocol.EventRuleFired, protocol.EventHealFailed, protocol.EventHealAttempt, protocol.EventHealSucceeded)
+	if ev := f.sink.last(); ev.Attempt != 1 {
+		t.Fatalf("attempt %d", ev.Attempt)
+	}
+}
+
+func TestStartedByHandWhileTheConfigIsBroken(t *testing.T) {
+	f := newFixture(t, protocol.Policy{Rules: []rules.Rule{downRule("nginx")}}, nginx())
+	f.run.Set(runner.Result{Output: "emerg", ExitCode: 1}, testNginx...)
+	f.at(0, down)
+	f.at(30*time.Second, down)
+	f.at(40*time.Second, up)
+	eq(t, f.sink.kinds(), protocol.EventRuleFired, protocol.EventHealFailed, protocol.EventRuleRecovered)
+	if f.restarts() != 0 {
+		t.Fatal("restarted")
+	}
+	f.at(50*time.Second, down)
+	if f.restarts() != 0 || len(f.sink.kinds()) != 3 {
+		t.Fatal("a new outage must wait for the rule's for duration again")
 	}
 }
 

@@ -166,8 +166,8 @@ func TestForServicePrefersSpecificTarget(t *testing.T) {
 	rs = append(rs, special)
 
 	got := ForService(rs, Subject{ID: "aapanel:nginx", Kind: "nginx"})
-	if len(got) != 1 || got[0].ID != "zz-special" {
-		t.Fatalf("service-targeted rule should replace the kind rule, got %+v", got)
+	if len(got) != 2 || got[0].ID != "default-unresponsive-nginx" || got[1].ID != "zz-special" {
+		t.Fatalf("service-targeted down rule should replace the kind's down rule only, got %+v", got)
 	}
 	got = ForService(rs, Subject{ID: "generic:sshd", Kind: "ssh", Protected: true})
 	if len(got) != 1 || got[0].ID != "default-protected-down" {

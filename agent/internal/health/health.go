@@ -1,5 +1,6 @@
 // Package health checks services in two layers: is the process up (PID file
-// or systemd state), and do its probes (TCP or unix sockets) accept connections.
+// or systemd state), and do its probes (TCP or unix sockets) accept
+// connections and, for the kinds in answer.go, answer.
 package health
 
 import (
@@ -238,10 +239,15 @@ func (c *Checker) probe(ctx context.Context, s detector.Service, r *Result) {
 		pctx, cancel := context.WithTimeout(ctx, timeout)
 		conn, err := dial(pctx, p.Type, p.Address)
 		cancel()
+		if err == nil {
+			if q, ask := question(s.Kind, p); ask {
+				err = awaitAnswer(conn, q, timeout)
+			}
+			conn.Close()
+		}
 		pr := ProbeResult{Type: p.Type, Address: p.Address, OK: err == nil}
 		switch {
 		case err == nil:
-			conn.Close()
 		case errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM):
 			pr.Error, pr.Inconclusive = err.Error(), true
 		default:

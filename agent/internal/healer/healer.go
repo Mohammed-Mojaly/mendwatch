@@ -5,6 +5,10 @@
 //	ok → pending (condition true, waiting "for") → firing → healing (attempt n)
 //	   → recovered | failed → cooldown → ok
 //
+// A repair refused because the service's config test fails stays in healing:
+// the config is re-tested every ConfigRecheck and the repair runs once it
+// passes, so fixing the config brings the service back.
+//
 // The healer never sleeps: Step is called by the agent loop with a fresh
 // observation, and NextWake says when the next deadline falls.
 package healer
@@ -54,6 +58,10 @@ const (
 	ReasonObserveOnly    = "observe_only"
 	ReasonActionFailed   = "action_failed"
 )
+
+// ConfigRecheck is how often a broken config is re-tested while the service
+// it blocks stays down.
+const ConfigRecheck = 30 * time.Second
 
 const (
 	testTimeout   = 60 * time.Second
@@ -114,6 +122,9 @@ type subject struct {
 	verifyAt time.Time // after an action, when to re-check
 	nextAt   time.Time // when the next attempt is due
 	until    time.Time // end of cooldown
+	// awaitingConfig: the repair was refused for a broken config, already
+	// reported; the config is re-tested at nextAt.
+	awaitingConfig bool
 }
 
 // New returns a healer with the given policy.
@@ -301,6 +312,12 @@ func (h *Healer) continueHealing(ctx context.Context, now time.Time, r rules.Rul
 }
 
 func (h *Healer) succeeded(r rules.Rule, st *subject, svcID, observed string) {
+	if st.awaitingConfig {
+		// Started by someone else while the agent waited on the config.
+		h.emit(protocol.Event{Kind: protocol.EventRuleRecovered, Severity: r.Severity, Observed: observed}, r, svcID)
+		*st = subject{}
+		return
+	}
 	h.emit(protocol.Event{Kind: protocol.EventHealSucceeded, Severity: r.Severity, Attempt: st.attempt,
 		Action: r.Then, Observed: observed, OK: true}, r, svcID)
 	h.Log.Info("heal succeeded", "rule", r.Name, "service", svcID, "attempt", st.attempt)
@@ -336,9 +353,11 @@ func (h *Healer) attempt(ctx context.Context, now time.Time, r rules.Rule, st *s
 		}
 		if ok, out := h.configTest(ctx, svc); !ok {
 			configInvalid++
-			h.emit(protocol.Event{Kind: protocol.EventHealFailed, ServiceID: target, Severity: r.FailSeverity(),
-				Reason: ReasonConfigInvalid, Attempt: st.attempt, Action: r.Then, Message: out}, r, target)
-			h.Log.Warn("config test failed, not restarting", "service", target, "output", out)
+			if !st.awaitingConfig {
+				h.emit(protocol.Event{Kind: protocol.EventHealFailed, ServiceID: target, Severity: r.FailSeverity(),
+					Reason: ReasonConfigInvalid, Attempt: st.attempt, Action: r.Then, Message: out}, r, target)
+				h.Log.Warn("config test failed, not restarting", "service", target, "output", out)
+			}
 			continue
 		}
 		acted++
@@ -363,8 +382,11 @@ func (h *Healer) attempt(ctx context.Context, now time.Time, r rules.Rule, st *s
 	switch {
 	case acted > 0:
 		st.verifyAt = now.Add(h.Settle)
+		st.awaitingConfig = false
 	case configInvalid > 0:
-		h.cooldown(now, r, st)
+		st.attempt-- // nothing ran
+		st.awaitingConfig = true
+		st.nextAt = now.Add(ConfigRecheck)
 	case rateLimited > 0:
 		h.emit(protocol.Event{Kind: protocol.EventHealFailed, Severity: r.FailSeverity(), Reason: ReasonRateLimited,
 			Attempt: st.attempt, Action: r.Then,
