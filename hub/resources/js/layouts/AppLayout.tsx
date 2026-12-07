@@ -5,6 +5,8 @@ import {
     IconAudit,
     IconBell,
     IconChevronDown,
+    IconMoon,
+    IconSun,
     IconDashboard,
     IconGroups,
     IconLogo,
@@ -20,6 +22,7 @@ import {
 import { Toasts } from '@/components/Toasts';
 import { cx } from '@/components/ui';
 import { type TranslationKey, useT } from '@/i18n';
+import { useTheme } from '@/lib/theme';
 
 interface NavItem {
     href: string;
@@ -202,20 +205,37 @@ function UserMenu() {
     );
 }
 
+function ThemeToggle() {
+    const t = useT();
+    const [theme, toggle] = useTheme();
+    const label = theme === 'dark' ? t('theme.light') : t('theme.dark');
+    return (
+        <button
+            type="button"
+            className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            onClick={toggle}
+            aria-label={label}
+            title={label}
+        >
+            {theme === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />}
+        </button>
+    );
+}
+
 export default function AppLayout({ children }: { children: ReactNode }) {
     const t = useT();
     const [drawer, setDrawer] = useState(false);
 
     return (
         <div className="min-h-screen">
-            <aside className="fixed inset-y-0 start-0 z-20 hidden w-60 bg-slate-900 lg:block">
+            <aside className="theme-fixed fixed inset-y-0 start-0 z-20 hidden w-60 bg-slate-900 lg:block">
                 <Sidebar />
             </aside>
 
             {drawer && (
                 <div className="fixed inset-0 z-40 lg:hidden">
-                    <div className="absolute inset-0 bg-slate-900/50" onClick={() => setDrawer(false)} />
-                    <aside className="absolute inset-y-0 start-0 w-64 bg-slate-900 shadow-xl">
+                    <div className="absolute inset-0 bg-black/50" onClick={() => setDrawer(false)} />
+                    <aside className="theme-fixed absolute inset-y-0 start-0 w-64 bg-slate-900 shadow-xl">
                         <button
                             type="button"
                             className="absolute end-2 top-4 rounded-md p-1.5 text-slate-400 hover:text-white"
@@ -240,6 +260,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                         <IconMenu size={20} />
                     </button>
                     <div className="flex-1" />
+                    <ThemeToggle />
                     <UserMenu />
                 </header>
                 <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>

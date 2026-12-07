@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -48,6 +49,13 @@ const (
 	ActionNotify  = "notify"
 )
 
+// When a rule sends notifications. The empty value means NotifyAlways.
+const (
+	NotifyAlways    = "always"
+	NotifyOnFailure = "on_failure" // only when the repair fails, then when it resolves
+	NotifyNever     = "never"
+)
+
 // Severities, in increasing order.
 const (
 	SeverityInfo     = "info"
@@ -81,6 +89,7 @@ type Rule struct {
 	When                  Condition  `json:"when"`
 	For                   Duration   `json:"for"`
 	Then                  string     `json:"then"`
+	Notify                string     `json:"notify,omitempty"`
 	ActionKind            string     `json:"action_kind,omitempty"`
 	MaxAttempts           int        `json:"max_attempts,omitempty"`
 	Backoff               []Duration `json:"backoff,omitempty"`
@@ -141,8 +150,9 @@ func (r *Rule) Validate() error {
 		if r.When.Metric == MetricServerOffline {
 			return errors.New("server.offline rules can only notify")
 		}
-		if r.Target.Type == TargetServer && r.ActionKind == "" {
-			return errors.New("a server rule that repairs must name a service kind in action_kind")
+		if r.Target.Type == TargetServer && !slices.Contains(RepairableKinds, r.ActionKind) {
+			return fmt.Errorf("a server rule that repairs must name one of these service kinds in action_kind: %s",
+				strings.Join(RepairableKinds, ", "))
 		}
 		if r.Target.Type == TargetProtected {
 			return errors.New("protected services can only notify")
@@ -160,6 +170,15 @@ func (r *Rule) Validate() error {
 		}
 	default:
 		return errors.New("then must be restart, reload or notify")
+	}
+	switch r.Notify {
+	case "", NotifyAlways:
+	case NotifyOnFailure, NotifyNever:
+		if !r.Repairs() {
+			return errors.New("a rule that does not repair must always notify")
+		}
+	default:
+		return errors.New("notify must be always, on_failure or never")
 	}
 	if r.Cooldown.D() < 0 || r.Cooldown.D() > MaxCooldown {
 		return errors.New("cooldown must be between 0 and 7 days")

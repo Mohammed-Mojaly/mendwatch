@@ -143,7 +143,7 @@ export function LineChart({ times, series, domain, format, fixedMax, height = 17
                                 x2={PAD.left + geometry.innerW}
                                 y1={y(v)}
                                 y2={y(v)}
-                                stroke={i === 0 ? '#cbd5e1' : '#eef2f6'}
+                                className={i === 0 ? 'stroke-slate-300' : 'stroke-slate-100'}
                                 strokeWidth={1}
                             />
                             <text
@@ -205,7 +205,7 @@ export function LineChart({ times, series, domain, format, fixedMax, height = 17
                                 x2={hoverX}
                                 y1={PAD.top}
                                 y2={PAD.top + geometry.innerH}
-                                stroke="#94a3b8"
+                                className="stroke-slate-400"
                                 strokeDasharray="3 3"
                             />
                             {series.map((s) => {

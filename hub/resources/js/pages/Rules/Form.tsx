@@ -11,6 +11,7 @@ interface Schema {
     metrics: string[];
     ops: Record<string, string[]>;
     actions: string[];
+    notify: string[];
     severities: string[];
     targets: string[];
     scopes: string[];
@@ -71,6 +72,7 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
         mount: def?.when.mount ?? '',
         for: def ? prettyDuration(def.for) : '1m',
         action: def?.then ?? 'notify',
+        notify: def?.notify || 'always',
         action_kind: def?.action_kind ?? '',
         max_attempts: def?.max_attempts ?? 3,
         backoff: (def?.backoff ?? []).map(prettyDuration),
@@ -91,6 +93,14 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
     const repairs = !notifyOnly && (d.action === 'restart' || d.action === 'reload');
     const kinds = (scopes.kind ?? []).map((k) => k.id);
     const scopeOptions = scopes[d.scope_type] ?? [];
+    const scopedServer =
+        d.scope_type === 'server' ? (scopes.server ?? []).find((o) => o.id === d.scope_id)?.label : undefined;
+    const matching =
+        scopedServer === undefined
+            ? null
+            : (scopes.service ?? [])
+                  .filter((o) => o.extra === d.action_kind && o.label.startsWith(`${scopedServer} / `))
+                  .map((o) => o.label.slice(scopedServer.length + 3));
 
     const buildValue = (data: Data): number | string => {
         if (data.metric === 'service.status') return data.value || 'down';
@@ -125,6 +135,7 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
             // The rule JSON names its action field `then`.
             // oxlint-disable-next-line unicorn/no-thenable
             then: repair ? data.action : 'notify',
+            notify: repair && data.notify !== 'always' ? data.notify : '',
             action_kind: repair && tt === 'server' ? data.action_kind : '',
             max_attempts: repair ? Number(data.max_attempts) : 0,
             backoff: repair ? data.backoff.map((b) => b.trim()).filter(Boolean) : [],
@@ -401,177 +412,226 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
                     </div>
                 </Card>
 
-                <Card title={t('rf.action')}>
-                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                        <Field label={t('rf.then')} htmlFor="then" hint={notifyOnly ? t('rf.notifyOnly') : undefined}>
-                            <select
-                                id="then"
-                                className="input"
-                                value={notifyOnly ? 'notify' : d.action}
-                                disabled={notifyOnly}
-                                onChange={(e) => form.setData('action', e.target.value)}
-                            >
-                                {schema.actions.map((a) => (
-                                    <option key={a} value={a}>
-                                        {t.dynamic(`action.${a}`, a)}
-                                    </option>
-                                ))}
-                            </select>
-                        </Field>
-                        {repairs && serverTarget ? (
-                            <Field label={t('rf.actionKind')} htmlFor="action_kind" hint={t('rf.actionKindHint')}>
-                                <select
-                                    id="action_kind"
-                                    className="input"
-                                    value={d.action_kind}
-                                    onChange={(e) => form.setData('action_kind', e.target.value)}
-                                    required
-                                >
-                                    <option value="">{t('rf.choose')}</option>
-                                    {[...new Set([...schema.kinds, ...kinds])].map((k) => (
-                                        <option key={k} value={k}>
-                                            {k}
-                                        </option>
-                                    ))}
-                                </select>
-                            </Field>
-                        ) : (
-                            <div className="hidden md:block" />
-                        )}
+                <Card title={t('rf.whatHappens')} description={t('rf.whatHappensHint')}>
+                    <div className="space-y-6">
+                        <section>
+                            <h3 className="mb-1 text-sm font-semibold text-slate-900">{t('rf.notifications')}</h3>
+                            <p className="mb-4 text-sm text-slate-500">
+                                {t('rf.notificationsHint')}{' '}
+                                <Link href="/channels" className="link">
+                                    {t('nav.channels')}
+                                </Link>
+                            </p>
+                            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                <Field label={t('rf.notify')} htmlFor="notify">
+                                    <select
+                                        id="notify"
+                                        className="input"
+                                        value={repairs ? d.notify : 'always'}
+                                        onChange={(e) => form.setData('notify', e.target.value)}
+                                    >
+                                        {schema.notify.map((n) => (
+                                            <option key={n} value={n} disabled={!repairs && n !== 'always'}>
+                                                {t.dynamic(`notify.${n}`, n)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </Field>
+                                <Field label={t('rf.severity')} htmlFor="severity">
+                                    <select
+                                        id="severity"
+                                        className="input"
+                                        value={d.severity}
+                                        onChange={(e) => form.setData('severity', e.target.value)}
+                                    >
+                                        {schema.severities.map((s) => (
+                                            <option key={s} value={s}>
+                                                {t.dynamic(`severity.${s}`, s)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </Field>
+                                {repairs && (
+                                    <Field label={t('rf.onFailSeverity')} htmlFor="on_fail_severity">
+                                        <select
+                                            id="on_fail_severity"
+                                            className="input"
+                                            value={d.on_fail_severity}
+                                            onChange={(e) => form.setData('on_fail_severity', e.target.value)}
+                                        >
+                                            <option value="">{t('rf.sameAsSeverity')}</option>
+                                            {schema.severities.map((s) => (
+                                                <option key={s} value={s}>
+                                                    {t.dynamic(`severity.${s}`, s)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+                                )}
+                            </div>
+                        </section>
 
-                        {repairs && (
-                            <>
+                        <section className="border-t border-slate-200 pt-6">
+                            <h3 className="mb-1 text-sm font-semibold text-slate-900">{t('rf.repair')}</h3>
+                            <p className="mb-4 text-sm text-slate-500">
+                                {notifyOnly ? t('rf.notifyOnly') : t('rf.repairHint')}
+                            </p>
+                            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                <Field label={t('rf.then')} htmlFor="then">
+                                    <select
+                                        id="then"
+                                        className="input"
+                                        value={notifyOnly ? 'notify' : d.action}
+                                        disabled={notifyOnly}
+                                        onChange={(e) => form.setData('action', e.target.value)}
+                                    >
+                                        {['notify', 'restart', 'reload'].map((a) => (
+                                            <option key={a} value={a}>
+                                                {t.dynamic(`repair.${a}`, a)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </Field>
+                                {repairs && serverTarget ? (
+                                    <Field label={t('rf.actionKind')} htmlFor="action_kind">
+                                        <select
+                                            id="action_kind"
+                                            className="input"
+                                            value={d.action_kind}
+                                            onChange={(e) => form.setData('action_kind', e.target.value)}
+                                            required
+                                        >
+                                            <option value="">{t('rf.choose')}</option>
+                                            {schema.kinds.map((k) => (
+                                                <option key={k} value={k}>
+                                                    {k}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+                                ) : (
+                                    <div className="hidden md:block" />
+                                )}
+                                {repairs && serverTarget && d.action_kind && (
+                                    <div className="md:col-span-2">
+                                        <Alert tone="amber">
+                                            {t('rf.actionKindAll', { kind: d.action_kind })}
+                                            {matching !== null && (
+                                                <span className="mt-1 block">
+                                                    {matching.length > 0
+                                                        ? t('rf.actionKindMatches', { list: matching.join(', ') })
+                                                        : t('rf.actionKindNone')}
+                                                </span>
+                                            )}
+                                        </Alert>
+                                    </div>
+                                )}
+
+                                {repairs && (
+                                    <>
+                                        <Field
+                                            label={t('rf.maxAttempts')}
+                                            htmlFor="max_attempts"
+                                            hint={t('rf.maxAttemptsHint', { n: schema.limits.max_attempts })}
+                                        >
+                                            <input
+                                                id="max_attempts"
+                                                type="number"
+                                                min={1}
+                                                max={schema.limits.max_attempts}
+                                                className="input tabular-nums"
+                                                value={d.max_attempts}
+                                                onChange={(e) => form.setData('max_attempts', Number(e.target.value))}
+                                                required
+                                            />
+                                        </Field>
+                                        <div>
+                                            <span className="label">{t('rf.backoff')}</span>
+                                            <div className="space-y-2">
+                                                {d.backoff.map((step, i) => (
+                                                    <div key={i} className="flex items-center gap-2">
+                                                        <span className="w-6 text-xs text-slate-400 tabular-nums">
+                                                            {i + 1}.
+                                                        </span>
+                                                        <input
+                                                            className={`input font-mono ${durationError(step) ? 'input-error' : ''}`}
+                                                            value={step}
+                                                            placeholder="30s"
+                                                            aria-label={`${t('rf.backoff')} ${i + 1}`}
+                                                            onChange={(e) =>
+                                                                form.setData(
+                                                                    'backoff',
+                                                                    d.backoff.map((b, j) =>
+                                                                        j === i ? e.target.value : b,
+                                                                    ),
+                                                                )
+                                                            }
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            className="btn btn-ghost btn-sm"
+                                                            aria-label={t('common.remove')}
+                                                            onClick={() =>
+                                                                form.setData(
+                                                                    'backoff',
+                                                                    d.backoff.filter((_, j) => j !== i),
+                                                                )
+                                                            }
+                                                        >
+                                                            <IconX size={14} />
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                                {d.backoff.length < schema.limits.max_attempts && (
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-secondary btn-sm"
+                                                        onClick={() =>
+                                                            form.setData('backoff', [
+                                                                ...d.backoff,
+                                                                d.backoff.length === 0 ? '30s' : '2m',
+                                                            ])
+                                                        }
+                                                    >
+                                                        <IconPlus size={14} />
+                                                        {t('rf.addStep')}
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <p className="hint">{t('rf.backoffHint')}</p>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </section>
+
+                        <section className="border-t border-slate-200 pt-6">
+                            <h3 className="mb-4 text-sm font-semibold text-slate-900">{t('rf.limits')}</h3>
+                            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                                 <Field
-                                    label={t('rf.maxAttempts')}
-                                    htmlFor="max_attempts"
-                                    hint={t('rf.maxAttemptsHint', { n: schema.limits.max_attempts })}
+                                    label={t('rf.cooldown')}
+                                    htmlFor="cooldown"
+                                    hint={t('rf.cooldownHint')}
+                                    error={durationError(d.cooldown)}
+                                    optional
                                 >
                                     <input
-                                        id="max_attempts"
-                                        type="number"
-                                        min={1}
-                                        max={schema.limits.max_attempts}
-                                        className="input tabular-nums"
-                                        value={d.max_attempts}
-                                        onChange={(e) => form.setData('max_attempts', Number(e.target.value))}
-                                        required
+                                        id="cooldown"
+                                        className="input font-mono"
+                                        placeholder="10m"
+                                        value={d.cooldown}
+                                        onChange={(e) => form.setData('cooldown', e.target.value)}
                                     />
                                 </Field>
-                                <div>
-                                    <span className="label">{t('rf.backoff')}</span>
-                                    <div className="space-y-2">
-                                        {d.backoff.map((step, i) => (
-                                            <div key={i} className="flex items-center gap-2">
-                                                <span className="w-6 text-xs text-slate-400 tabular-nums">
-                                                    {i + 1}.
-                                                </span>
-                                                <input
-                                                    className={`input font-mono ${durationError(step) ? 'input-error' : ''}`}
-                                                    value={step}
-                                                    placeholder="30s"
-                                                    aria-label={`${t('rf.backoff')} ${i + 1}`}
-                                                    onChange={(e) =>
-                                                        form.setData(
-                                                            'backoff',
-                                                            d.backoff.map((b, j) => (j === i ? e.target.value : b)),
-                                                        )
-                                                    }
-                                                />
-                                                <button
-                                                    type="button"
-                                                    className="btn btn-ghost btn-sm"
-                                                    aria-label={t('common.remove')}
-                                                    onClick={() =>
-                                                        form.setData(
-                                                            'backoff',
-                                                            d.backoff.filter((_, j) => j !== i),
-                                                        )
-                                                    }
-                                                >
-                                                    <IconX size={14} />
-                                                </button>
-                                            </div>
-                                        ))}
-                                        {d.backoff.length < schema.limits.max_attempts && (
-                                            <button
-                                                type="button"
-                                                className="btn btn-secondary btn-sm"
-                                                onClick={() =>
-                                                    form.setData('backoff', [
-                                                        ...d.backoff,
-                                                        d.backoff.length === 0 ? '30s' : '2m',
-                                                    ])
-                                                }
-                                            >
-                                                <IconPlus size={14} />
-                                                {t('rf.addStep')}
-                                            </button>
-                                        )}
-                                    </div>
-                                    <p className="hint">{t('rf.backoffHint')}</p>
+                                <div className="md:pt-7">
+                                    <Checkbox
+                                        label={t('rf.skipMaintenance')}
+                                        checked={d.skip_during_maintenance}
+                                        onChange={(v) => form.setData('skip_during_maintenance', v)}
+                                    />
                                 </div>
-                            </>
-                        )}
-                        <Field
-                            label={t('rf.cooldown')}
-                            htmlFor="cooldown"
-                            hint={t('rf.cooldownHint')}
-                            error={durationError(d.cooldown)}
-                            optional
-                        >
-                            <input
-                                id="cooldown"
-                                className="input font-mono"
-                                placeholder="10m"
-                                value={d.cooldown}
-                                onChange={(e) => form.setData('cooldown', e.target.value)}
-                            />
-                        </Field>
-                    </div>
-                </Card>
-
-                <Card title={t('rf.alerting')}>
-                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                        <Field label={t('rf.severity')} htmlFor="severity">
-                            <select
-                                id="severity"
-                                className="input"
-                                value={d.severity}
-                                onChange={(e) => form.setData('severity', e.target.value)}
-                            >
-                                {schema.severities.map((s) => (
-                                    <option key={s} value={s}>
-                                        {t.dynamic(`severity.${s}`, s)}
-                                    </option>
-                                ))}
-                            </select>
-                        </Field>
-                        {repairs ? (
-                            <Field label={t('rf.onFailSeverity')} htmlFor="on_fail_severity">
-                                <select
-                                    id="on_fail_severity"
-                                    className="input"
-                                    value={d.on_fail_severity}
-                                    onChange={(e) => form.setData('on_fail_severity', e.target.value)}
-                                >
-                                    <option value="">{t('rf.sameAsSeverity')}</option>
-                                    {schema.severities.map((s) => (
-                                        <option key={s} value={s}>
-                                            {t.dynamic(`severity.${s}`, s)}
-                                        </option>
-                                    ))}
-                                </select>
-                            </Field>
-                        ) : (
-                            <div className="hidden md:block" />
-                        )}
-                        <div className="md:col-span-2">
-                            <Checkbox
-                                label={t('rf.skipMaintenance')}
-                                checked={d.skip_during_maintenance}
-                                onChange={(v) => form.setData('skip_during_maintenance', v)}
-                            />
-                        </div>
+                            </div>
+                        </section>
                     </div>
                 </Card>
 

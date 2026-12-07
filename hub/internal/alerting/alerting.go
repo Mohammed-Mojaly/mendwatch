@@ -296,3 +296,15 @@ func ChannelHealth(consecutiveFailures int) bool { return consecutiveFailures < 
 
 // UnhealthyAfter is the number of consecutive failed deliveries that marks a channel unhealthy.
 const UnhealthyAfter = 3
+
+// RuleAllows applies a rule's notify setting to one incident event. told says
+// whether the incident's people were already notified (so they hear it resolve).
+func RuleAllows(mode, event string, told bool) bool {
+	switch mode {
+	case rules.NotifyNever:
+		return false
+	case rules.NotifyOnFailure:
+		return event == NotifyHealFailed || (event == NotifyResolved && told)
+	}
+	return true
+}

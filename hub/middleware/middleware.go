@@ -1,7 +1,6 @@
 package middleware
 
 import (
-
 	"go.laravel.com/web"
 
 	"app/actions"

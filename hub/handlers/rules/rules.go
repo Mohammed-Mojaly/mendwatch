@@ -141,6 +141,9 @@ func normalize(ctx context.Context, form *RuleInput) (rules.Rule, error) {
 	}
 	def.Schema = rules.SchemaVersion
 	def.Name = strings.TrimSpace(def.Name)
+	if def.Notify == rules.NotifyAlways {
+		def.Notify = ""
+	}
 	switch form.ScopeType {
 	case rules.ScopeGlobal:
 		form.ScopeID = ""
@@ -216,6 +219,7 @@ func schema() map[string]any {
 		"metrics":        rules.Metrics(),
 		"ops":            ops,
 		"actions":        []string{rules.ActionRestart, rules.ActionReload, rules.ActionNotify},
+		"notify":         []string{rules.NotifyAlways, rules.NotifyOnFailure, rules.NotifyNever},
 		"severities":     []string{rules.SeverityInfo, rules.SeverityWarning, rules.SeverityCritical},
 		"targets":        []string{rules.TargetKind, rules.TargetServer, rules.TargetProtected},
 		"scopes":         []string{rules.ScopeGlobal, rules.ScopeGroup, rules.ScopeServer, rules.ScopeService},

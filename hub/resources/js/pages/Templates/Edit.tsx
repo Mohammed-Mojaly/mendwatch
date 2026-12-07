@@ -228,7 +228,7 @@ export default function TemplatesEdit({ templates, defaults, events, variables }
                                                 title={t('tpl.previewEmail')}
                                                 sandbox=""
                                                 srcDoc={preview.html}
-                                                className="h-[460px] w-full bg-white"
+                                                className="h-[460px] w-full bg-[#fff]"
                                             />
                                         </div>
                                     </div>

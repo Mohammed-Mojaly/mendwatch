@@ -63,6 +63,15 @@ func TestValidateRejectsBadRules(t *testing.T) {
 		"bad action":        func(r *Rule) { r.Then = "rm -rf" },
 		"mount on cpu":      func(r *Rule) { r.When.Mount = "/" },
 		"too many attempts": func(r *Rule) { r.Then = ActionRestart; r.ActionKind = "nginx"; r.MaxAttempts = 99 },
+		"repair ssh":        func(r *Rule) { r.Then = ActionRestart; r.ActionKind = "ssh"; r.MaxAttempts = 1 },
+		"silent notify":     func(r *Rule) { r.Notify = NotifyNever },
+		"on failure only":   func(r *Rule) { r.Notify = NotifyOnFailure },
+		"bad notify": func(r *Rule) {
+			r.Then = ActionRestart
+			r.ActionKind = "nginx"
+			r.MaxAttempts = 1
+			r.Notify = "sometimes"
+		},
 	}
 	for name, mutate := range cases {
 		r := base()
@@ -74,6 +83,10 @@ func TestValidateRejectsBadRules(t *testing.T) {
 	r := base()
 	if err := r.Validate(); err != nil {
 		t.Fatalf("base rule should be valid: %v", err)
+	}
+	r.Then, r.ActionKind, r.MaxAttempts, r.Notify = ActionRestart, "php-fpm", 2, NotifyOnFailure
+	if err := r.Validate(); err != nil {
+		t.Fatalf("restart php-fpm, notify on failure should be valid: %v", err)
 	}
 }
 

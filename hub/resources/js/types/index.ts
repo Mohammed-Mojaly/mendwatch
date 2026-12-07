@@ -187,6 +187,7 @@ export interface RuleDefinition {
     when: { metric: string; op: string; value: RuleValue; mount?: string };
     for: string;
     then: string;
+    notify?: string;
     action_kind?: string;
     max_attempts?: number;
     backoff?: string[];

@@ -12,7 +12,7 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
         <div className="flex min-h-screen flex-col bg-slate-100">
             <div className="flex flex-1 flex-col items-center px-4 pt-20 pb-16 sm:pt-26">
                 <div className="mb-6 flex items-center gap-2.5">
-                    <span className="flex size-9 items-center justify-center rounded-md bg-brand-600 text-white">
+                    <span className="flex size-9 items-center justify-center rounded-md bg-brand-600 text-on-accent">
                         <IconLogo size={22} />
                     </span>
                     <span>

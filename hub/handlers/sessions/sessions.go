@@ -2,6 +2,7 @@ package sessions
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -55,17 +56,28 @@ func Store(r *web.Request) *web.Response {
 	}
 	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
 		_ = rate.Hit(r, key, limit)
+		_ = actions.Audit(r, nil, r.IP(), "user.login_failed", "user", "", map[string]any{"email": form.Email})
 		return web.Fail(err)
 	}
 	_ = rate.Clear(r, key)
-	_ = actions.Audit(r, models.CurrentUser(r), r.IP(), "user.login", "user", "", nil)
+	user := models.CurrentUser(r)
+	_ = actions.Audit(r, user, r.IP(), "user.login", "user", userID(user), nil)
 	return auth.RedirectIntendedRoute("dashboard")
 }
 
 func Destroy(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	_ = actions.Audit(r, user, r.IP(), "user.logout", "user", userID(user), nil)
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)
 	}
 	inertia.ClearHistory(r)
 	return web.Redirect("/login")
+}
+
+func userID(u *models.User) string {
+	if u == nil {
+		return ""
+	}
+	return strconv.FormatInt(u.ID, 10)
 }

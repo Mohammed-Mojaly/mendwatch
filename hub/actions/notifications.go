@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/queue"
 
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/rules"
+
 	"app/delivery"
 	"app/internal/alerting"
 	"app/internal/notify"
@@ -31,6 +33,9 @@ func QueueNotifications(ctx context.Context, incidentID, incidentEventID int64, 
 		from incidents i join servers s on s.id = i.server_id left join services svc on svc.id = i.service_id where i.id = ?`, incidentID)
 	if err != nil {
 		return fmt.Errorf("load incident %d: %w", incidentID, err)
+	}
+	if allowed, err := ruleAllows(ctx, inc.Incident, event); err != nil || !allowed {
+		return err
 	}
 	groups, err := db.Select[int64](ctx, `select server_group_id from server_group_members where server_id = ?`, inc.ServerID)
 	if err != nil {
@@ -151,4 +156,30 @@ func deref(s *string, fallback string) string {
 		return *s
 	}
 	return fallback
+}
+
+// ruleAllows applies the notify setting of the rule that opened the incident.
+func ruleAllows(ctx context.Context, inc models.Incident, event string) (bool, error) {
+	if inc.RuleUID == "" {
+		return true, nil
+	}
+	resolved, err := EffectiveRules(ctx, inc.ServerID)
+	if err != nil {
+		return false, err
+	}
+	mode := ""
+	for _, r := range resolved {
+		if r.ID == inc.RuleUID {
+			mode = r.Notify
+			break
+		}
+	}
+	told := false
+	if mode == rules.NotifyOnFailure && event == alerting.NotifyResolved {
+		told, err = db.SelectOne[bool](ctx, `select exists (select 1 from notification_deliveries where incident_id = ?)`, inc.ID)
+		if err != nil {
+			return false, err
+		}
+	}
+	return alerting.RuleAllows(mode, event, told), nil
 }

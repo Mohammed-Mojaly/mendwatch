@@ -26,12 +26,17 @@ export function describeCondition(t: Translate, def: RuleDefinition): string {
 }
 
 export function describeAction(t: Translate, def: RuleDefinition): string {
-    const action = t.dynamic(`action.${def.then}`, def.then);
-    if (def.then === 'restart' || def.then === 'reload') {
-        const kind = def.action_kind ? ` ${def.action_kind}` : '';
-        return `${action}${kind} ×${def.max_attempts ?? 1}`;
+    const repairs = def.then === 'restart' || def.then === 'reload';
+    const notify = repairs ? def.notify || 'always' : 'always';
+    const parts: string[] = [];
+    if (notify !== 'never') {
+        parts.push(t.dynamic(`notify.short.${notify}`, notify));
     }
-    return action;
+    if (repairs) {
+        const kind = def.action_kind ? ` ${def.action_kind}` : '';
+        parts.push(`${t.dynamic(`action.${def.then}`, def.then)}${kind} ×${def.max_attempts ?? 1}`);
+    }
+    return parts.join(' + ');
 }
 
 export function describeTarget(t: Translate, def: RuleDefinition): string {

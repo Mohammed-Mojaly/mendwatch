@@ -182,7 +182,7 @@ export function Toggle({
         >
             <span
                 className={cx(
-                    'inline-block size-4 rounded-full bg-white shadow-sm transition-transform',
+                    'inline-block size-4 rounded-full bg-on-accent shadow-sm transition-transform',
                     checked ? 'translate-x-4.5' : 'translate-x-0.5',
                 )}
             />
@@ -361,7 +361,7 @@ export function Modal({
                     onClose();
                 }
             }}
-            className="m-auto w-full max-w-md rounded-lg bg-white p-0 text-slate-800 shadow-xl backdrop:bg-slate-900/40"
+            className="m-auto w-full max-w-md rounded-lg bg-white p-0 text-slate-800 shadow-xl backdrop:bg-black/50"
         >
             {open && (
                 <div className="p-5">

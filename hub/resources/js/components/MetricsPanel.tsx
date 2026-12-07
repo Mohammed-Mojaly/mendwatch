@@ -209,7 +209,7 @@ export function MetricsPanel({
                                 title={t(`range.${r}`)}
                                 className={cx(
                                     'rounded px-2.5 py-1 text-xs font-medium',
-                                    range === r ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100',
+                                    range === r ? 'bg-slate-800 text-slate-50' : 'text-slate-600 hover:bg-slate-100',
                                 )}
                             >
                                 {r}

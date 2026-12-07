@@ -4,6 +4,8 @@
 
 @source not '../../storage';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
     --font-sans:
         ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Tahoma, Arial, sans-serif,
@@ -16,11 +18,18 @@
     --color-brand-600: #0f766e;
     --color-brand-700: #0d5f59;
     --color-brand-800: #0c4a46;
+
+    /* Text on a coloured surface (buttons, logo): white in both themes. */
+    --color-on-accent: #ffffff;
 }
 
 @layer base {
     html {
         color-scheme: light;
+    }
+
+    html.dark {
+        color-scheme: dark;
         -webkit-text-size-adjust: 100%;
     }
 
@@ -65,7 +74,7 @@
     }
 
     .btn-primary {
-        @apply bg-brand-600 text-white shadow-xs hover:bg-brand-700;
+        @apply bg-brand-600 text-on-accent shadow-xs hover:bg-brand-700;
     }
 
     .btn-secondary {
@@ -73,7 +82,7 @@
     }
 
     .btn-danger {
-        @apply bg-red-600 text-white shadow-xs hover:bg-red-700;
+        @apply bg-red-600 text-on-accent shadow-xs hover:bg-red-700;
     }
 
     .btn-ghost {
@@ -103,4 +112,57 @@
     .link {
         @apply font-medium text-brand-700 hover:text-brand-800 hover:underline;
     }
+}
+
+/*
+ * Dark theme. The pages are written with the light palette (slate for neutrals,
+ * white for surfaces, pale tints for badges); in dark mode those palette
+ * variables are re-pointed, so every page follows without dark: classes.
+ * .theme-fixed keeps the always-dark sidebar as it is.
+ */
+.dark {
+    --color-white: #111a2b;
+    --color-slate-50: #0b1220;
+    --color-slate-100: #1a2436;
+    --color-slate-200: #253247;
+    --color-slate-300: #334158;
+    --color-slate-400: #64748b;
+    --color-slate-500: #8b98ac;
+    --color-slate-600: #a3afc0;
+    --color-slate-700: #c3ccd8;
+    --color-slate-800: #dde3eb;
+    --color-slate-900: #eef2f6;
+    --color-slate-950: #f8fafc;
+
+    --color-red-50: #3a1418;
+    --color-red-200: #6b2329;
+    --color-red-700: #fca5a5;
+    --color-red-800: #fecaca;
+    --color-amber-50: #33240b;
+    --color-amber-700: #fcd34d;
+    --color-amber-800: #fde68a;
+    --color-emerald-50: #0c2c22;
+    --color-emerald-200: #14553f;
+    --color-emerald-800: #a7f3d0;
+    --color-sky-50: #0c2536;
+    --color-sky-800: #bae6fd;
+    --color-violet-50: #23183d;
+    --color-violet-800: #ddd6fe;
+    --color-brand-50: #0c2b28;
+    --color-brand-100: #134540;
+    --color-brand-700: #5eead4;
+    --color-brand-800: #99f6e4;
+}
+
+.dark .theme-fixed {
+    --color-white: #ffffff;
+    --color-slate-300: #cbd5e1;
+    --color-slate-400: #94a3b8;
+    --color-slate-500: #64748b;
+    --color-slate-900: #0f172a;
+}
+
+.dark .btn-primary:hover {
+    background-color: var(--color-brand-600);
+    filter: brightness(1.1);
 }

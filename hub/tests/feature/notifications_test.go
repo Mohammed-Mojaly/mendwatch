@@ -127,3 +127,32 @@ func TestFailingChannelsBecomeUnhealthy(t *testing.T) {
 	}
 	client.AssertDatabaseHas("notification_channels", db.Values{"id": ch.ID, "healthy": false})
 }
+
+func TestRulesCanNotifyOnlyWhenTheRepairFails(t *testing.T) {
+	client, user := signedIn(t)
+	queued := queuetest.New(client)
+	telegramChannel(t, client, "Ops chat", "-1001", "info")
+	if _, err := db.Exec(client.Context(), `update rules set definition = jsonb_set(definition::jsonb, '{notify}', '"on_failure"')
+		where uid = 'default-down-nginx'`); err != nil {
+		t.Fatal(err)
+	}
+
+	serverID, _ := enrolledServer(t, client, &user, nginx())
+	send := func(id string, ev protocol.Event) int {
+		ev.RuleID, ev.RuleName, ev.ServiceID, ev.At = "default-down-nginx", "Nginx down", "nginx", client.Now()
+		if err := (actions.AgentBackend{}).Event(client.Context(), serverID, id, ev); err != nil {
+			t.Fatal(err)
+		}
+		return len(queued.Pushed[jobs.DeliverNotification]())
+	}
+
+	if n := send("e1", protocol.Event{Kind: protocol.EventRuleFired, Severity: "warning"}); n != 0 {
+		t.Fatalf("problem detected sent %d messages, want none", n)
+	}
+	if n := send("e2", protocol.Event{Kind: protocol.EventHealFailed, Severity: "critical", Attempt: 3}); n != 1 {
+		t.Fatalf("repair failed sent %d messages, want 1", n)
+	}
+	if n := send("e3", protocol.Event{Kind: protocol.EventRuleRecovered, Severity: "critical"}); n != 2 {
+		t.Fatalf("resolved after a failure sent %d messages in total, want 2", n)
+	}
+}
