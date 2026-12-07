@@ -2,6 +2,7 @@ package healer
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -584,5 +585,66 @@ func TestObserveOnlyNeverActs(t *testing.T) {
 	ev := f.h.Command(context.Background(), "c1", protocol.Command{Action: protocol.CommandRestart, ServiceID: nginx().ID})
 	if ev.OK || ev.Reason != ReasonObserveOnly || len(f.run.Calls()) != 0 {
 		t.Fatalf("manual restart in observe-only mode: %+v", ev)
+	}
+}
+
+func unresponsive(pid int) Observation {
+	return Observation{Health: map[string]health.Result{"generic:nginx": {ID: "generic:nginx", State: protocol.StateDegraded, PID: pid}}}
+}
+
+// A frozen process ignores the restart's polite stop. When the next attempt
+// finds the same process, it is killed first, as systemd does after
+// TimeoutStopSec; a restart that did replace the process is not followed by a kill.
+func TestStuckProcessIsKilledBeforeTheSecondRestart(t *testing.T) {
+	r := rules.Unresponsive()[0]
+	for _, u := range rules.Unresponsive() {
+		if u.ID == "default-unresponsive-nginx" {
+			r = u
+		}
+	}
+	f := newFixture(t, protocol.Policy{Rules: []rules.Rule{r}}, nginx())
+	f.at(0, unresponsive(4242))
+	f.at(time.Minute, unresponsive(4242)) // attempt 1
+	if f.restarts() != 1 || f.run.Count("kill", "-KILL", "4242") != 0 {
+		t.Fatalf("attempt 1: %v", f.run.Calls())
+	}
+	f.at(time.Minute+5*time.Second, unresponsive(4242))   // verify: still failing
+	f.at(2*time.Minute+5*time.Second, unresponsive(4242)) // attempt 2: same process
+	calls := f.run.Calls()
+	n := len(calls)
+	if f.restarts() != 2 || n < 3 ||
+		strings.Join(calls[n-3], " ") != "pkill -KILL -P 4242" || strings.Join(calls[n-2], " ") != "kill -KILL 4242" ||
+		calls[n-1][1] != "restart" {
+		t.Fatalf("attempt 2 must kill the stuck process, then restart: %v", calls)
+	}
+	if ev := f.sink.last(); ev.Kind != protocol.EventHealAttempt || ev.Context["killed_pid"] != 4242 {
+		t.Fatalf("event %+v", ev)
+	}
+
+	g := newFixture(t, protocol.Policy{Rules: []rules.Rule{r}}, nginx())
+	g.at(0, unresponsive(4242))
+	g.at(time.Minute, unresponsive(4242))
+	g.at(time.Minute+5*time.Second, unresponsive(5353)) // restarted, still failing
+	g.at(2*time.Minute+5*time.Second, unresponsive(5353))
+	if g.restarts() != 2 || g.run.Count("kill", "-KILL", "5353") != 0 || g.run.Count("kill", "-KILL", "4242") != 0 {
+		t.Fatalf("a replaced process must not be killed: %v", g.run.Calls())
+	}
+}
+
+// After a failed repair the incident stays open; when the problem clears,
+// even during the cooldown (fixed by hand), the healer says so once.
+func TestRecoveryAfterAFailedRepairIsReported(t *testing.T) {
+	f := newFixture(t, protocol.Policy{Rules: []rules.Rule{downRule("nginx")}}, nginx())
+	for _, d := range []time.Duration{0, 30, 35, 45, 50, 80, 85} { // three attempts, heal_failed at 85 s
+		f.at(d*time.Second, down)
+	}
+	eq(t, f.sink.kinds(), protocol.EventRuleFired, protocol.EventHealAttempt, protocol.EventHealAttempt,
+		protocol.EventHealAttempt, protocol.EventHealFailed)
+	f.at(2*time.Minute, up) // fixed by hand, inside the 10 min cooldown
+	f.at(3*time.Minute, up)
+	eq(t, f.sink.kinds(), protocol.EventRuleFired, protocol.EventHealAttempt, protocol.EventHealAttempt,
+		protocol.EventHealAttempt, protocol.EventHealFailed, protocol.EventRuleRecovered)
+	if f.restarts() != 3 {
+		t.Fatalf("restarts %d", f.restarts())
 	}
 }

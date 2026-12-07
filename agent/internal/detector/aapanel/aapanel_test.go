@@ -1,10 +1,12 @@
 package aapanel
 
 import (
+	"os"
 	"slices"
 	"testing"
 
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/procfs"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/runner"
 )
 
@@ -87,4 +89,56 @@ func TestMergeWithGeneric(t *testing.T) {
 	if _, ok := byID["generic:ssh"]; !ok {
 		t.Fatal("generic ssh must be kept")
 	}
+}
+
+// Newer aaPanel (7.x, seen on Ubuntu 26.04 in 2026-12) installs a unit next
+// to the init script. The agent must restart through it.
+func TestServicesPreferAaPanelsOwnUnits(t *testing.T) {
+	root := t.TempDir()
+	if err := os.CopyFS(root, os.DirFS("testdata/aapanel")); err != nil {
+		t.Fatal(err)
+	}
+	fx := procfs.Fixture{Root: root}
+	for _, err := range []error{
+		// Captured from aaPanel's nginx 1.28 install.
+		fx.WriteFile("/etc/systemd/system/nginx.service", `[Unit]
+Description=nginx - high performance web server (BT Panel)
+[Service]
+Type=forking
+PIDFile=/www/server/nginx/logs/nginx.pid
+ExecStartPre=-/www/server/nginx/sbin/nginx -t -c /www/server/nginx/conf/nginx.conf
+ExecStart=/www/server/nginx/sbin/nginx -c /www/server/nginx/conf/nginx.conf
+ExecReload=/bin/kill -s HUP $MAINPID
+ExecStop=/bin/kill -s QUIT $MAINPID
+`),
+		// A distro unit of the same name runs another binary: not aaPanel's.
+		fx.WriteFile("/usr/lib/systemd/system/redis.service", "[Service]\nExecStart=/usr/bin/redis-server /etc/redis/redis.conf\n"),
+		os.MkdirAll(root+"/run/systemd/system", 0o755), // systemd is running
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	byID := detector.ByID(must(New().Services(env(root))))
+	ng := byID["aapanel:nginx"]
+	if ng.Unit != "nginx.service" || ng.InitScript != "/etc/init.d/nginx" ||
+		!slices.Equal(ng.RestartCmd, []string{"systemctl", "restart", "nginx.service"}) ||
+		!slices.Equal(ng.ReloadCmd, []string{"systemctl", "reload", "nginx.service"}) {
+		t.Fatalf("nginx = %+v", ng)
+	}
+	// No unit of its own: the init script runs in a scope of its own.
+	if r := byID["aapanel:redis"]; r.Unit != "" ||
+		!slices.Equal(r.RestartCmd, []string{"systemd-run", "--scope", "--description=redis (aaPanel, restarted by Mendwatch)", "/etc/init.d/redis", "restart"}) {
+		t.Fatalf("redis must ignore the distro unit: %+v", r)
+	}
+	if p := byID["aapanel:php-fpm-82"]; p.RestartCmd[0] != "systemd-run" || !slices.Equal(p.ReloadCmd, []string{"/etc/init.d/php-fpm-82", "reload"}) {
+		t.Fatalf("php 82 = %+v", p)
+	}
+}
+
+func must(s []detector.Service, err error) []detector.Service {
+	if err != nil {
+		panic(err)
+	}
+	return s
 }

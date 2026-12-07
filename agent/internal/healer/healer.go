@@ -103,6 +103,7 @@ type Healer struct {
 	byID     map[string]detector.Service
 	subjects map[string]*subject
 	actions  map[string][]time.Time
+	pids     map[string]int // main PID of each service in the last observation
 }
 
 type phase int
@@ -125,6 +126,11 @@ type subject struct {
 	// awaitingConfig: the repair was refused for a broken config, already
 	// reported; the config is re-tested at nextAt.
 	awaitingConfig bool
+	// restartedPID is the main PID the last restart attempt found.
+	restartedPID int
+	// unresolved: a repair failed and nothing has said the problem cleared
+	// since, so the hub's incident is still open.
+	unresolved bool
 }
 
 // New returns a healer with the given policy.
@@ -165,6 +171,10 @@ func (h *Healer) Step(ctx context.Context, obs Observation) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.Clock.Now()
+	h.pids = map[string]int{}
+	for id, r := range obs.Health {
+		h.pids[id] = r.PID
+	}
 	seen := map[string]bool{}
 	for _, svc := range h.services {
 		subj := rules.Subject{ID: svc.ID, Kind: svc.Kind, Protected: svc.Protected}
@@ -229,13 +239,19 @@ func (h *Healer) advance(ctx context.Context, now time.Time, r rules.Rule, key, 
 		*st = subject{}
 		return
 	}
+	if st.unresolved && known && !holds {
+		// Fixed by hand or by itself after a failed repair, possibly during
+		// the cooldown: close the incident instead of leaving it open.
+		h.emit(protocol.Event{Kind: protocol.EventRuleRecovered, Severity: r.Severity, Observed: observed}, r, svcID)
+		st.unresolved = false
+	}
 	for range 3 { // a step may pass through cooldown → ok → pending
 		switch st.phase {
 		case phaseCooldown:
 			if now.Before(st.until) {
 				return
 			}
-			*st = subject{}
+			*st = subject{unresolved: st.unresolved}
 		case phaseOK:
 			if !known || !holds {
 				return
@@ -273,6 +289,7 @@ func (h *Healer) fire(ctx context.Context, now time.Time, r rules.Rule, st *subj
 	h.emit(protocol.Event{Kind: protocol.EventRuleFired, Severity: r.Severity, Observed: observed, Action: r.Then}, r, svcID)
 	h.Log.Info("rule fired", "rule", r.Name, "service", svcID, "observed", observed)
 	st.phase = phaseFiring
+	st.unresolved = false // this cycle's own outcome resolves the incident
 	if !r.Repairs() {
 		return
 	}
@@ -296,6 +313,7 @@ func (h *Healer) continueHealing(ctx context.Context, now time.Time, r rules.Rul
 				Message: fmt.Sprintf("%s did not fix the problem after %d attempts", r.Then, st.attempt)}, r, svcID)
 			h.Log.Warn("heal failed", "rule", r.Name, "service", svcID, "attempts", st.attempt)
 			h.cooldown(now, r, st)
+			st.unresolved = true
 			return
 		}
 		st.nextAt = now.Add(r.BackoffAfter(st.attempt))
@@ -336,6 +354,16 @@ func (h *Healer) cooldown(now time.Time, r rules.Rule, st *subject) {
 func (h *Healer) attempt(ctx context.Context, now time.Time, r rules.Rule, st *subject, svcID string) {
 	st.attempt++
 	st.nextAt = time.Time{}
+	// A restart that left the same process running did not stop it: init
+	// scripts only ask nicely, and a frozen process never answers. Like
+	// systemd after TimeoutStopSec, kill it before the next attempt.
+	stuck := 0
+	if pid := h.pids[svcID]; r.Then == rules.ActionRestart && svcID != "" && pid > 0 {
+		if st.attempt > 1 && pid == st.restartedPID {
+			stuck = pid
+		}
+		st.restartedPID = pid
+	}
 	var acted, configInvalid, rateLimited int
 	for _, target := range h.targets(r, svcID) {
 		svc, reason := h.guard(target, true, now)
@@ -367,11 +395,18 @@ func (h *Healer) attempt(ctx context.Context, now time.Time, r rules.Rule, st *s
 			h.Log.Info("dry-run: would run", "service", target, "cmd", strings.Join(argv, " "), "attempt", st.attempt)
 			ev.Context = map[string]any{"dry_run": true, "command": strings.Join(argv, " ")}
 		} else {
+			if stuck > 0 && target == svcID {
+				h.killStuck(ctx, target, stuck)
+				ev.Context = map[string]any{"killed_pid": stuck}
+			}
 			h.Log.Info("repairing", "service", target, "cmd", strings.Join(argv, " "), "attempt", st.attempt)
 			res := h.Runner.Run(ctx, actionTimeout, argv...)
 			ev.OK = res.OK()
 			ev.Message = trim(res.Output)
-			ev.Context = map[string]any{"exit_code": res.ExitCode}
+			if ev.Context == nil {
+				ev.Context = map[string]any{}
+			}
+			ev.Context["exit_code"] = res.ExitCode
 			if res.Err != nil {
 				ev.Reason, ev.Context["error"] = ReasonActionFailed, res.Err.Error()
 			}
@@ -392,11 +427,21 @@ func (h *Healer) attempt(ctx context.Context, now time.Time, r rules.Rule, st *s
 			Attempt: st.attempt, Action: r.Then,
 			Message: fmt.Sprintf("more than %d actions in an hour", MaxActionsPerHour)}, r, svcID)
 		h.cooldown(now, r, st)
+		st.unresolved = true
 	default:
 		// Nothing may be repaired (protected, maintenance, no such service):
 		// behave like a notify rule until the condition clears.
 		*st = subject{phase: phaseFiring}
 	}
+}
+
+// killStuck SIGKILLs a service's main process and its direct children
+// (php-fpm workers would otherwise be orphaned and keep the socket).
+func (h *Healer) killStuck(ctx context.Context, svcID string, pid int) {
+	h.Log.Warn("restart left the same process running, killing it", "service", svcID, "pid", pid)
+	p := strconv.Itoa(pid)
+	h.Runner.Run(ctx, 10*time.Second, "pkill", "-KILL", "-P", p)
+	h.Runner.Run(ctx, 10*time.Second, "kill", "-KILL", p)
 }
 
 // targets lists the services a repair rule acts on: its own service, or for

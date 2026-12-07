@@ -1,5 +1,6 @@
 // Package aapanel discovers the services aaPanel installs under /www/server
-// and controls through init scripts in /etc/init.d.
+// and controls through init scripts in /etc/init.d, or through the systemd
+// unit newer aaPanel versions install next to the script.
 package aapanel
 
 import (
@@ -51,6 +52,11 @@ func (Detector) Services(env detector.Env) ([]detector.Service, error) {
 	add(simple(fs, "pure-ftpd", detector.KindFTP, "/www/server/pure-ftpd/sbin/pure-ftpd")) // UNVERIFIED
 	add(docker(fs))
 	add(panel(fs))
+	if fs.Exists("/run/systemd/system") {
+		for i := range out {
+			inOwnScope(&out[i])
+		}
+	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
 }
@@ -90,6 +96,7 @@ func nginx(fs procfs.FS) (detector.Service, bool) {
 	if p := directive(fs, conf, "pid", " "); p != "" {
 		s.PidFile = resolve("/www/server/nginx", p)
 	}
+	useUnit(fs, &s, "nginx.service")
 	return s, true
 }
 
@@ -108,6 +115,7 @@ func mysql(fs procfs.FS) (detector.Service, bool) {
 		s.PidFile = pids[0]
 	}
 	s.Probes = existingSockets(fs, "/tmp/mysql.sock") // UNVERIFIED fallback when /proc is unreadable
+	useUnit(fs, &s, "mysqld.service", "mysql.service", "mariadb.service")
 	return s, true
 }
 
@@ -139,6 +147,7 @@ func phpFPM(fs procfs.FS) []detector.Service {
 			s.PidFile = resolve(dir, p)
 		}
 		s.Probes = existingSockets(fs, "/tmp/php-cgi-"+nn+".sock") // UNVERIFIED
+		useUnit(fs, &s, "php-fpm-"+nn+".service")
 		out = append(out, s)
 	}
 	return out
@@ -155,6 +164,7 @@ func redis(fs procfs.FS) (detector.Service, bool) {
 	if p := directive(fs, "/www/server/redis/redis.conf", "pidfile", " "); p != "" {
 		s.PidFile = p
 	}
+	useUnit(fs, &s, "redis.service")
 	return s, true
 }
 
@@ -219,6 +229,45 @@ func panel(fs procfs.FS) (detector.Service, bool) {
 	s.Unit = "btpanel.service"
 	s.Protected = true
 	return s, true
+}
+
+// unitDirs are where installers put unit files (not systemd's generator output).
+var unitDirs = []string{"/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"}
+
+// useUnit switches s to the first of units that aaPanel installed for it: a
+// unit file that runs s's own binary. Restarting through the init script
+// would start the daemon outside its unit (in the agent's cgroup), leave
+// systemd believing it stopped, and for nginx rewrite nginx.conf. A distro
+// unit of the same name runs another binary and is ignored.
+func useUnit(fs procfs.FS, s *detector.Service, units ...string) {
+	for _, u := range units {
+		for _, d := range unitDirs {
+			b, err := fs.ReadFile(d + "/" + u)
+			if err != nil || !bytes.Contains(b, []byte(s.MainBinary)) {
+				continue
+			}
+			s.Unit = u
+			s.RestartCmd = []string{"systemctl", "restart", u}
+			if s.ReloadCmd != nil {
+				s.ReloadCmd = nil
+				if bytes.Contains(b, []byte("ExecReload=")) {
+					s.ReloadCmd = []string{"systemctl", "reload", u}
+				}
+			}
+			return
+		}
+	}
+}
+
+// inOwnScope runs a restart through an init script in a scope of its own.
+// Run directly, the daemon the script starts would live in the agent's
+// cgroup: stopping or restarting the agent could take it down, and probes
+// would not tell it from the agent. Reloads start no new process.
+func inOwnScope(s *detector.Service) {
+	if s.Unit != "" || len(s.RestartCmd) == 0 || s.RestartCmd[0] != s.InitScript {
+		return
+	}
+	s.RestartCmd = append([]string{"systemd-run", "--scope", "--description=" + s.Name + " (aaPanel, restarted by Mendwatch)"}, s.RestartCmd...)
 }
 
 // directive returns the first value of key in a simple config file, where
