@@ -164,6 +164,27 @@ func TestRuleEventsOpenAndResolveIncidentsOnce(t *testing.T) {
 	client.AssertDatabaseHas("incidents", db.Values{"server_id": serverID, "rule_uid": "default-down-nginx", "status": "resolved"})
 }
 
+// A panel uninstalled while one of its services was failing left that
+// incident open for good: no agent would ever report the service again.
+func TestIncidentsOfServicesThatAreGoneAreResolved(t *testing.T) {
+	client, user := signedIn(t)
+	serverID, _ := enrolledServer(t, client, &user, nginx(), sshd())
+	backend := actions.AgentBackend{}
+	ctx := client.Context()
+
+	fired := protocol.Event{Kind: protocol.EventRuleFired, RuleID: "default-down-nginx", RuleName: "Nginx down", ServiceID: "nginx",
+		Metric: "service.status", Severity: "warning", Reason: "inactive", At: client.Now()}
+	if err := backend.Event(ctx, serverID, "evt-1", fired); err != nil {
+		t.Fatal(err)
+	}
+	if err := backend.Inventory(ctx, serverID, protocol.Inventory{Services: []protocol.Service{sshd()}}); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("services", db.Values{"server_id": serverID, "service_key": "nginx", "present": false})
+	client.AssertDatabaseHas("incidents", db.Values{"server_id": serverID, "rule_uid": "default-down-nginx", "status": "resolved"})
+	client.AssertDatabaseHas("incident_events", db.Values{"kind": "resolved", "message": "the service is no longer on the server"})
+}
+
 func TestSilentServersGoOfflineAndRecover(t *testing.T) {
 	client, user := signedIn(t)
 	serverID, _ := enrolledServer(t, client, &user)

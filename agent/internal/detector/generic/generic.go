@@ -206,7 +206,7 @@ func service(env detector.Env, unit string, p map[string]string) detector.Servic
 		s.ReloadCmd = []string{"systemctl", "reload", unit}
 	}
 	s.MainPID, _ = strconv.Atoi(p["MainPID"])
-	s.TestCmd = testCmd(env, kind, s.MainBinary, execArgs(p["ExecStart"]))
+	s.TestCmd = testCmd(env, kind, s.MainBinary, expandArgs(execArgs(p["ExecStart"]), unitEnv(env, p)))
 	if kind == detector.KindPHPFPM && s.Version != "" {
 		s.Probes = existingSockets(env, "/run/php/php"+s.Version+"-fpm.sock")
 	}
@@ -247,6 +247,9 @@ func testCmd(env detector.Env, kind, bin string, args []string) []string {
 		}
 		cmd := []string{bin, "-t"}
 		if c := flagValue(args, "-c"); c != "" {
+			if !resolved(env, c) {
+				return nil
+			}
 			cmd = append(cmd, "-c", c)
 		}
 		return cmd
@@ -259,14 +262,122 @@ func testCmd(env detector.Env, kind, bin string, args []string) []string {
 			return nil
 		}
 		cmd := []string{bin, "-t"}
-		if c := flagValue(args, "--fpm-config"); c != "" {
-			cmd = append(cmd, "--fpm-config", c)
-		} else if c := flagValue(args, "-y"); c != "" {
+		c := flagValue(args, "--fpm-config")
+		if c == "" {
+			c = flagValue(args, "-y")
+		}
+		if c != "" {
+			if !resolved(env, c) {
+				return nil
+			}
 			cmd = append(cmd, "--fpm-config", c)
 		}
 		return cmd
 	}
 	return nil
+}
+
+// resolved reports whether a config path from the start line is one the
+// agent can test. A path it got wrong would fail the test and block every
+// repair, so an unresolved or missing path means no test at all.
+func resolved(env detector.Env, conf string) bool {
+	return path.IsAbs(conf) && !strings.Contains(conf, "$") && env.FS().Exists(conf)
+}
+
+var (
+	wholeVar  = regexp.MustCompile(`^\$([A-Za-z_][A-Za-z0-9_]*)$`)
+	bracedVar = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}`)
+)
+
+// expandArgs applies systemd's ExecStart substitution: "$VAR" alone is
+// split into words (none when empty), "${VAR}" is replaced in place.
+// Unset variables are empty, as in systemd.
+func expandArgs(args []string, vars map[string]string) []string {
+	out := make([]string, 0, len(args))
+	for _, a := range args {
+		if m := wholeVar.FindStringSubmatch(a); m != nil {
+			out = append(out, strings.Fields(vars[m[1]])...)
+			continue
+		}
+		out = append(out, bracedVar.ReplaceAllStringFunc(a, func(v string) string {
+			return vars[v[2:len(v)-1]]
+		}))
+	}
+	return out
+}
+
+// unitEnv is the unit's environment: Environment= overlaid by its
+// EnvironmentFile, which wins in systemd. Only the first environment file is
+// read (systemctl show repeats the key); a variable it misses leaves the
+// config path unresolved, and then nothing is tested.
+func unitEnv(env detector.Env, p map[string]string) map[string]string {
+	vars := parseEnvironment(p["Environment"])
+	f := strings.TrimSpace(p["EnvironmentFiles"])
+	if i := strings.Index(f, " ("); i >= 0 {
+		f = f[:i]
+	}
+	if f == "" {
+		return vars
+	}
+	b, err := env.FS().ReadFile(f)
+	if err != nil {
+		return vars
+	}
+	sc := bufio.NewScanner(strings.NewReader(string(b)))
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || line[0] == '#' || line[0] == ';' {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		v = strings.TrimSpace(v)
+		if len(v) >= 2 && (v[0] == '"' || v[0] == '\'') && v[len(v)-1] == v[0] {
+			v = v[1 : len(v)-1]
+		}
+		vars[strings.TrimSpace(k)] = v
+	}
+	return vars
+}
+
+// parseEnvironment reads systemctl show's Environment= value: KEY=VALUE
+// words, double-quoted when the value holds spaces.
+func parseEnvironment(s string) map[string]string {
+	vars := map[string]string{}
+	var word strings.Builder
+	quoted, escaped, started := false, false, false
+	flush := func() {
+		if k, v, ok := strings.Cut(word.String(), "="); ok && k != "" {
+			vars[k] = v
+		}
+		word.Reset()
+		started = false
+	}
+	for _, r := range s {
+		switch {
+		case escaped:
+			word.WriteRune(r)
+			escaped = false
+		case r == '\\':
+			escaped = true
+		case r == '"':
+			quoted = !quoted
+			started = true
+		case r == ' ' && !quoted:
+			if started || word.Len() > 0 {
+				flush()
+			}
+		default:
+			word.WriteRune(r)
+			started = true
+		}
+	}
+	if started || word.Len() > 0 {
+		flush()
+	}
+	return vars
 }
 
 func firstExisting(env detector.Env, paths ...string) string {
@@ -303,7 +414,7 @@ func flagValue(args []string, flag string) string {
 // show reads unit properties in one call. Values are KEY=VALUE lines, one
 // block per unit separated by blank lines; --value is avoided (systemd < 230).
 func show(env detector.Env, units []*unitInfo) map[string]map[string]string {
-	argv := []string{"systemctl", "show", "--no-pager", "-p", "Id", "-p", "LoadState", "-p", "ExecStart", "-p", "SourcePath", "-p", "MainPID", "-p", "CanReload", "--"}
+	argv := []string{"systemctl", "show", "--no-pager", "-p", "Id", "-p", "LoadState", "-p", "ExecStart", "-p", "SourcePath", "-p", "MainPID", "-p", "CanReload", "-p", "Environment", "-p", "EnvironmentFiles", "--"}
 	for _, u := range units {
 		argv = append(argv, u.name)
 	}

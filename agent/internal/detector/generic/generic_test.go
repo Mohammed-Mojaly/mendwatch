@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
@@ -141,6 +142,73 @@ func TestCentOS7(t *testing.T) {
 	}
 	if b := by["generic:bt"]; b.InitScript != "/etc/rc.d/init.d/bt" {
 		t.Errorf("bt init script %q", b.InitScript)
+	}
+}
+
+// The nginx.org package (HestiaCP installs it) starts nginx with
+// "-c ${CONFFILE}" and sets CONFFILE in Environment= or /etc/default/nginx.
+// Copied literally, the test checked a file named "${CONFFILE}", failed, and
+// the healer refused to ever restart a crashed nginx.
+func TestStartLineVariablesAreExpandedForTheConfigTest(t *testing.T) {
+	root := t.TempDir()
+	write := func(p, s string) {
+		t.Helper()
+		full := filepath.Join(root, p)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("etc/nginx/nginx.conf", "")
+	write("etc/default/nginx", "# Defaults for nginx\nDAEMON_ARGS=\"\"\n\n# CONFFILE=\"/etc/nginx/other.conf\"\n")
+	env := detector.Env{Root: root, Runner: runner.NewFake()}
+	props := func(environment string) map[string]string {
+		return map[string]string{
+			"Id":               "nginx.service",
+			"ExecStart":        "{ path=/usr/sbin/nginx ; argv[]=/usr/sbin/nginx -c ${CONFFILE} $cmdopts ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }",
+			"Environment":      environment,
+			"EnvironmentFiles": "/etc/default/nginx (ignore_errors=yes)",
+		}
+	}
+
+	s := service(env, "nginx.service", props("CONFFILE=/etc/nginx/nginx.conf cmdopts="))
+	if want := []string{"/usr/sbin/nginx", "-t", "-c", "/etc/nginx/nginx.conf"}; !slices.Equal(s.TestCmd, want) {
+		t.Fatalf("test = %q want %q", s.TestCmd, want)
+	}
+
+	// The environment file wins over Environment=, as in systemd.
+	write("etc/nginx/other.conf", "")
+	write("etc/default/nginx", "CONFFILE=\"/etc/nginx/other.conf\"\n")
+	s = service(env, "nginx.service", props("CONFFILE=/etc/nginx/nginx.conf cmdopts="))
+	if want := []string{"/usr/sbin/nginx", "-t", "-c", "/etc/nginx/other.conf"}; !slices.Equal(s.TestCmd, want) {
+		t.Fatalf("test = %q want %q", s.TestCmd, want)
+	}
+
+	// A config path the agent cannot resolve or find is not tested at all:
+	// a false "invalid config" would block every repair.
+	write("etc/default/nginx", "CONFFILE=/etc/nginx/missing.conf\n")
+	if s = service(env, "nginx.service", props("")); s.TestCmd != nil {
+		t.Fatalf("missing config must not be tested: %q", s.TestCmd)
+	}
+	p := props("")
+	p["EnvironmentFiles"] = ""
+	p["ExecStart"] = strings.Replace(p["ExecStart"], "${CONFFILE}", "${CONF}/nginx.conf", 1)
+	if s = service(env, "nginx.service", p); s.TestCmd != nil {
+		t.Fatalf("unresolved config must not be tested: %q", s.TestCmd)
+	}
+}
+
+func TestExpandArgs(t *testing.T) {
+	vars := map[string]string{"A": "x y", "B": "/etc", "E": ""}
+	got := expandArgs([]string{"bin", "$A", "${B}/f.conf", "$E", "-p${B}", "$MISSING"}, vars)
+	if want := []string{"bin", "x", "y", "/etc/f.conf", "-p/etc"}; !slices.Equal(got, want) {
+		t.Fatalf("got %q want %q", got, want)
+	}
+	env := parseEnvironment(`CONFFILE=/etc/nginx/nginx.conf cmdopts= "OPTS=-a -b" LANG=C`)
+	if env["CONFFILE"] != "/etc/nginx/nginx.conf" || env["cmdopts"] != "" || env["OPTS"] != "-a -b" || env["LANG"] != "C" {
+		t.Fatalf("environment = %q", env)
 	}
 }
 

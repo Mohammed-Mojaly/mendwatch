@@ -3,8 +3,10 @@ package health
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"os"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -156,6 +158,55 @@ func TestCheck(t *testing.T) {
 		if !runner.IsReadOnly(call) {
 			t.Fatalf("health check ran a mutating command %v", call)
 		}
+	}
+}
+
+// systemd keeps a unit generated from a SysV init script (HestiaCP's panel,
+// many CentOS 7 services) "active (exited)" after its daemons die: only the
+// processes left in the unit's cgroup tell whether anything still runs.
+func TestInitScriptUnitWithNoProcessLeftIsStopped(t *testing.T) {
+	fx := procfs.Fixture{Root: t.TempDir()}
+	for _, err := range []error{
+		fx.AddProc(100, 1, "hestia-nginx", 0, 0, "/usr/local/hestia/nginx/sbin/hestia-nginx"),
+		fx.WriteFile("/proc/100/cgroup", "0::/system.slice/hestia.service\n"),
+		fx.AddProc(200, 1, "sshd", 0, 0, "/usr/sbin/sshd"),
+		fx.WriteFile("/proc/200/cgroup", "0::/system.slice/ssh.service\n"),
+		fx.AddProc(300, 1, "bt", 0, 0, "/usr/bin/python3"),
+		fx.WriteFile("/proc/300/cgroup", "11:pids:/system.slice/bt.service\n1:name=systemd:/system.slice/bt.service\n"),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	exited := func(units ...string) string {
+		var b strings.Builder
+		for _, u := range units {
+			fmt.Fprintf(&b, "Id=%s\nLoadState=loaded\nActiveState=active\nSubState=exited\nMainPID=0\n\n", u)
+		}
+		return b.String()
+	}
+	f := runner.NewFake()
+	f.Handler = func(argv []string) (runner.Result, bool) {
+		if len(argv) > 1 && argv[0] == "systemctl" && argv[1] == "show" {
+			return runner.Result{Output: exited("hestia.service", "dead.service", "oneshot.service", "bt.service")}, true
+		}
+		return runner.Result{}, false
+	}
+	c := &Checker{Root: fx.Root, Runner: f, Parallel: 1}
+	got := c.Check(context.Background(), []detector.Service{
+		{ID: "hestia", Unit: "hestia.service", InitScript: "/etc/init.d/hestia"},
+		{ID: "dead", Unit: "dead.service", InitScript: "/etc/init.d/dead"},
+		{ID: "oneshot", Unit: "oneshot.service"},
+		{ID: "bt", Unit: "bt.service", InitScript: "/etc/rc.d/init.d/bt"},
+	})
+	for id, want := range map[string]string{"hestia": protocol.StateRunning, "dead": protocol.StateStopped,
+		"oneshot": protocol.StateRunning, "bt": protocol.StateRunning} {
+		if r := got[id]; r.State != want {
+			t.Errorf("%s: got %s (%s), want %s", id, r.State, r.Reason, want)
+		}
+	}
+	if r := got["dead"]; r.Reason == "" {
+		t.Error("a stopped init-script unit needs a reason")
 	}
 }
 

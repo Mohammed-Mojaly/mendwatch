@@ -11,7 +11,9 @@ import (
 	"io/fs"
 	"log/slog"
 	"net"
+	"path"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -137,7 +139,15 @@ func (c *Checker) process(ctx context.Context, s detector.Service, units map[str
 
 	if s.Unit != "" {
 		if p, ok := units[s.Unit]; ok {
-			return unitResult(r, p)
+			r = unitResult(r, p)
+			// A unit made from a SysV init script stays "active (exited)"
+			// after its daemons die; a oneshot unit without one is left alone.
+			if r.State == protocol.StateRunning && p["SubState"] == "exited" && s.InitScript != "" {
+				if all := procs(); len(all) > 0 && !anyInUnit(fsys, all, s.Unit) {
+					r.State, r.PID, r.Reason = protocol.StateStopped, 0, "init script ran, but none of its processes are left"
+				}
+			}
+			return r
 		}
 	}
 
@@ -169,6 +179,23 @@ func (c *Checker) process(ctx context.Context, s detector.Service, units map[str
 	}
 	r.Reason = "no way to check the process"
 	return r
+}
+
+// anyInUnit reports whether a process lives in the unit's cgroup, read from
+// the unified hierarchy (cgroup v2) or systemd's own one (v1, CentOS 7).
+func anyInUnit(fsys procfs.FS, procs map[int]procfs.Proc, unit string) bool {
+	for pid := range procs {
+		for _, line := range strings.Split(fsys.Cgroup(pid), "\n") {
+			parts := strings.SplitN(line, ":", 3)
+			if len(parts) != 3 || (parts[1] != "" && parts[1] != "name=systemd") {
+				continue
+			}
+			if p := parts[2]; path.Base(p) == unit || strings.Contains(p, "/"+unit+"/") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func pidFileState(err error) string {

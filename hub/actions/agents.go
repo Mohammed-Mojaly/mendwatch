@@ -233,6 +233,28 @@ func SyncInventory(ctx context.Context, serverID int64, list []protocol.Service)
 	if err != nil {
 		return fmt.Errorf("mark removed services: %w", err)
 	}
+	return resolveGone(ctx, serverID, keys)
+}
+
+// resolveGone closes the open incidents of services the agent no longer
+// reports (an uninstalled panel, say): nothing would ever resolve them.
+func resolveGone(ctx context.Context, serverID int64, keys []string) error {
+	now := date.Now(ctx)
+	ids, err := db.Select[int64](ctx, `update incidents set status = 'resolved', resolved_at = ?, last_event_at = ?, updated_at = ?
+		where server_id = ? and status = 'open' and service_key <> '' and not (service_key = any(?)) returning id`,
+		now, now, now, serverID, keys)
+	if err != nil {
+		return fmt.Errorf("resolve incidents of removed services: %w", err)
+	}
+	for _, id := range ids {
+		eventID, err := addTimeline(ctx, id, alerting.TimelineResolved, "the service is no longer on the server", map[string]any{}, now)
+		if err != nil {
+			return err
+		}
+		if err := QueueNotifications(ctx, id, eventID, alerting.NotifyResolved); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
