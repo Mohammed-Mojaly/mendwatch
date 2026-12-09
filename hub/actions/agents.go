@@ -132,8 +132,10 @@ func (AgentBackend) Connected(ctx context.Context, serverID int64, version int, 
 	if err != nil {
 		return fmt.Errorf("record connection: %w", err)
 	}
-	if err := SyncInventory(ctx, serverID, h.Services); err != nil {
-		return err
+	if h.Services != nil {
+		if err := SyncInventory(ctx, serverID, h.Services); err != nil {
+			return err
+		}
 	}
 	if prev == alerting.StatusOffline {
 		return ResolveOffline(ctx, serverID)

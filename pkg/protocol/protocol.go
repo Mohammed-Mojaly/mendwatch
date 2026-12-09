@@ -176,7 +176,7 @@ type Hello struct {
 	Hostname      string    `json:"hostname"`
 	OS            OSInfo    `json:"os"`
 	Detectors     []string  `json:"detectors"`
-	Services      []Service `json:"services"`
+	Services      []Service `json:"services"` // null before the agent's first scan: keep the known inventory
 	PolicyVersion int64     `json:"policy_version"`
 	BootTime      time.Time `json:"boot_time"`
 }

@@ -124,6 +124,12 @@ func TestLoopHealsStoppedService(t *testing.T) {
 		CheckInterval:  10 * time.Millisecond,
 		SampleInterval: 10 * time.Millisecond,
 	}
+	// Before the first scan the hello has no list at all, which the hub must
+	// not read as "every service was removed".
+	if hello := a.Hello(); hello.Services != nil {
+		t.Fatalf("hello before the first scan = %+v", hello.Services)
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { a.Run(ctx); close(done) }()

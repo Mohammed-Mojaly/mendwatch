@@ -185,6 +185,26 @@ func TestIncidentsOfServicesThatAreGoneAreResolved(t *testing.T) {
 	client.AssertDatabaseHas("incident_events", db.Values{"kind": "resolved", "message": "the service is no longer on the server"})
 }
 
+// An agent connects before its first scan and says hello with no service
+// list: that must not mark the services gone or close their incidents.
+func TestAHelloWithoutAServiceListKeepsTheInventory(t *testing.T) {
+	client, user := signedIn(t)
+	serverID, _ := enrolledServer(t, client, &user, nginx())
+	backend := actions.AgentBackend{}
+	ctx := client.Context()
+
+	fired := protocol.Event{Kind: protocol.EventRuleFired, RuleID: "default-down-nginx", RuleName: "Nginx down", ServiceID: "nginx",
+		Metric: "service.status", Severity: "warning", Reason: "inactive", At: client.Now()}
+	if err := backend.Event(ctx, serverID, "evt-1", fired); err != nil {
+		t.Fatal(err)
+	}
+	if err := backend.Connected(ctx, serverID, protocol.Version, protocol.Hello{AgentVersion: "0.1.0", Hostname: "web-1.example"}); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("services", db.Values{"server_id": serverID, "service_key": "nginx", "present": true})
+	client.AssertDatabaseHas("incidents", db.Values{"server_id": serverID, "rule_uid": "default-down-nginx", "status": "open"})
+}
+
 func TestSilentServersGoOfflineAndRecover(t *testing.T) {
 	client, user := signedIn(t)
 	serverID, _ := enrolledServer(t, client, &user)

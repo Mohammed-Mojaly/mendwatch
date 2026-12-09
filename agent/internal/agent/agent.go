@@ -98,12 +98,16 @@ func (a *Agent) Hello() protocol.Hello {
 	a.setup()
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	var svcs []protocol.Service // nil until the first scan: "not known yet", not "none"
+	if a.wire != nil {
+		svcs = detector.ToProtocol(a.services)
+	}
 	return protocol.Hello{
 		AgentVersion:  a.Version,
 		Hostname:      sysinfo.Hostname(),
 		OS:            a.osInfo,
 		Detectors:     slices.Clone(a.detectors),
-		Services:      detector.ToProtocol(a.services),
+		Services:      svcs,
 		PolicyVersion: a.policyVer.Load(), // not Healer.Policy(): its lock is held during repairs
 		BootTime:      sysinfo.BootTime(procfs.FS{Root: a.Root}),
 	}
