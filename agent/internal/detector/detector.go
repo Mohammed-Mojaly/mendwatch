@@ -19,6 +19,7 @@ import (
 const (
 	KindNginx      = "nginx"
 	KindApache     = "apache"
+	KindOLS        = "openlitespeed"
 	KindMySQL      = "mysql"
 	KindPostgreSQL = "postgresql"
 	KindRedis      = "redis"

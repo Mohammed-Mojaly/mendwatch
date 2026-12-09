@@ -188,3 +188,43 @@ func TestCycleIgnoresChecksInterruptedByShutdown(t *testing.T) {
 		t.Fatalf("published states %v metrics %d, state %s", p.states, p.metrics, a.states["generic:nginx"])
 	}
 }
+
+// A service seen coming up asks for an early rescan, so its probes do not
+// wait for the next periodic one (MariaDB at boot had none for 5 minutes).
+func TestServiceThatStartsAsksForAnEarlyRescan(t *testing.T) {
+	fx := procfs.Fixture{Root: t.TempDir()}
+	if err := fx.AddProc(100, 1, "mariadbd", 0, 0, "/usr/sbin/mariadbd"); err != nil {
+		t.Fatal(err)
+	}
+	run := runner.NewFake()
+	active := false
+	run.Handler = func(args []string) (runner.Result, bool) {
+		if !active {
+			return runner.Result{Output: "Id=mariadb.service\nLoadState=loaded\nActiveState=inactive\nSubState=dead\nMainPID=0\n"}, true
+		}
+		return runner.Result{Output: "Id=mariadb.service\nLoadState=loaded\nActiveState=active\nSubState=running\nMainPID=100\n"}, true
+	}
+	a := &Agent{
+		Root:      fx.Root,
+		Runner:    run,
+		Healer:    healer.New(clock.Real{}, run, &events{}, nil, protocol.Policy{}),
+		Checker:   &health.Checker{Root: fx.Root, Runner: run},
+		Collector: collector.New(fx.Root),
+		services:  []detector.Service{{ID: "generic:mariadb", Kind: "mariadb", Detector: "generic", Unit: "mariadb.service"}},
+	}
+	a.setup()
+	ctx := context.Background()
+	if a.cycle(ctx, time.Now(), false) {
+		t.Fatal("first look at a stopped service asked for a rescan")
+	}
+	if a.cycle(ctx, time.Now(), false) {
+		t.Fatal("a service that stayed stopped asked for a rescan")
+	}
+	active = true
+	if !a.cycle(ctx, time.Now(), false) {
+		t.Fatalf("a service that came up did not ask for a rescan (state %s)", a.states["generic:mariadb"])
+	}
+	if a.cycle(ctx, time.Now(), false) {
+		t.Fatal("a service that stayed up asked for a rescan again")
+	}
+}

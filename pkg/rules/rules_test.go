@@ -177,3 +177,18 @@ func TestForServicePrefersSpecificTarget(t *testing.T) {
 		t.Fatalf("expected 4 agent-side server rules, got %d", n)
 	}
 }
+
+// An empty field from the form must be refused, not read as 0.
+func TestEmptyNumbersAreRefused(t *testing.T) {
+	for _, in := range []string{
+		`{"name":"n","enabled":true,"target":{"type":"server"},"when":{"metric":"server.cpu_percent","op":">","value":""},"then":"notify","severity":"warning"}`,
+		`{"name":"n","enabled":true,"target":{"type":"kind","value":"nginx"},"when":{"metric":"service.status","op":"==","value":"down"},"then":"restart","action_kind":"nginx","max_attempts":"","severity":"warning"}`,
+	} {
+		var r Rule
+		if err := json.Unmarshal([]byte(in), &r); err == nil {
+			if err := r.Validate(); err == nil {
+				t.Errorf("accepted %s as %+v", in, r)
+			}
+		}
+	}
+}

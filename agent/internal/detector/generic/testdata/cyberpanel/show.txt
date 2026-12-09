@@ -1,0 +1,59 @@
+Id=cron.service
+LoadState=loaded
+SourcePath=
+CanReload=no
+MainPID=74442
+ExecStart={ path=/usr/sbin/cron ; argv[]=/usr/sbin/cron -f -P $EXTRA_OPTS ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Environment=
+EnvironmentFiles=/etc/default/cron (ignore_errors=yes)
+
+Id=lshttpd.service
+LoadState=loaded
+SourcePath=
+CanReload=yes
+MainPID=99198
+ExecStart={ path=/usr/local/lsws/bin/lswsctrl ; argv[]=/usr/local/lsws/bin/lswsctrl start ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Environment=
+
+Id=mariadb.service
+LoadState=loaded
+SourcePath=
+CanReload=no
+MainPID=73424
+ExecStart={ path=/usr/sbin/mariadbd ; argv[]=/usr/sbin/mariadbd $MYSQLD_OPTS $_WSREP_NEW_CLUSTER $_WSREP_START_POSITION ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Environment=
+EnvironmentFiles=/run/mysqld/wsrep-new-cluster (ignore_errors=yes)
+EnvironmentFiles=/run/mysqld/wsrep-start-position (ignore_errors=yes)
+
+Id=memcached.service
+LoadState=loaded
+SourcePath=
+CanReload=no
+MainPID=87753
+ExecStart={ path=/usr/share/memcached/scripts/systemd-memcached-wrapper ; argv[]=/usr/share/memcached/scripts/systemd-memcached-wrapper /etc/memcached.conf ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Environment=
+
+Id=mendwatch-agent.service
+LoadState=loaded
+SourcePath=
+CanReload=no
+MainPID=99473
+ExecStart={ path=/usr/local/bin/mendwatch-agent ; argv[]=/usr/local/bin/mendwatch-agent run --config /etc/mendwatch/agent.yaml ; ignore_errors=no ; start_time=[Wed 2026-12-09 01:24:47 UTC] ; stop_time=[n/a] ; pid=99473 ; code=(null) ; status=0/0 }
+Environment=
+
+Id=redis-server.service
+LoadState=loaded
+SourcePath=
+CanReload=no
+MainPID=88642
+ExecStart={ path=/usr/bin/redis-server ; argv[]=/usr/bin/redis-server /etc/redis/redis.conf --supervised systemd --daemonize no ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Environment=
+
+Id=ssh.service
+LoadState=loaded
+SourcePath=
+CanReload=yes
+MainPID=50996
+ExecStart={ path=/usr/sbin/sshd ; argv[]=/usr/sbin/sshd -D $SSHD_OPTS ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Environment=
+EnvironmentFiles=/etc/default/ssh (ignore_errors=yes)

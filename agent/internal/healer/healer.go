@@ -103,7 +103,8 @@ type Healer struct {
 	byID     map[string]detector.Service
 	subjects map[string]*subject
 	actions  map[string][]time.Time
-	pids     map[string]int // main PID of each service in the last observation
+	pids     map[string]int    // main PID of each service in the last observation
+	states   map[string]string // state of each service in the last observation
 }
 
 type phase int
@@ -171,9 +172,9 @@ func (h *Healer) Step(ctx context.Context, obs Observation) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.Clock.Now()
-	h.pids = map[string]int{}
+	h.pids, h.states = map[string]int{}, map[string]string{}
 	for id, r := range obs.Health {
-		h.pids[id] = r.PID
+		h.pids[id], h.states[id] = r.PID, r.State
 	}
 	seen := map[string]bool{}
 	for _, svc := range h.services {
@@ -298,6 +299,9 @@ func (h *Healer) fire(ctx context.Context, now time.Time, r rules.Rule, st *subj
 }
 
 func (h *Healer) continueHealing(ctx context.Context, now time.Time, r rules.Rule, st *subject, svcID string, holds bool, observed string) {
+	// A repaired service must be up: a restart that left an unresponsive
+	// service stopped no longer matches "degraded", but it is not fixed.
+	holds = holds || (svcID != "" && h.states[svcID] == protocol.StateStopped)
 	if !st.verifyAt.IsZero() {
 		if now.Before(st.verifyAt) {
 			return
@@ -357,12 +361,18 @@ func (h *Healer) attempt(ctx context.Context, now time.Time, r rules.Rule, st *s
 	// A restart that left the same process running did not stop it: init
 	// scripts only ask nicely, and a frozen process never answers. Like
 	// systemd after TimeoutStopSec, kill it before the next attempt.
+	// The restart may also have left the unit without a main PID while the
+	// old process lives on (KillMode=none, as OpenLiteSpeed's unit has).
 	stuck := 0
-	if pid := h.pids[svcID]; r.Then == rules.ActionRestart && svcID != "" && pid > 0 {
-		if st.attempt > 1 && pid == st.restartedPID {
-			stuck = pid
+	if r.Then == rules.ActionRestart && svcID != "" {
+		pid := h.pids[svcID]
+		if st.attempt > 1 && st.restartedPID > 0 &&
+			(pid == st.restartedPID || (pid == 0 && h.alive(ctx, st.restartedPID))) {
+			stuck = st.restartedPID
 		}
-		st.restartedPID = pid
+		if pid > 0 {
+			st.restartedPID = pid
+		}
 	}
 	var acted, configInvalid, rateLimited int
 	for _, target := range h.targets(r, svcID) {
@@ -396,7 +406,7 @@ func (h *Healer) attempt(ctx context.Context, now time.Time, r rules.Rule, st *s
 			ev.Context = map[string]any{"dry_run": true, "command": strings.Join(argv, " ")}
 		} else {
 			if stuck > 0 && target == svcID {
-				h.killStuck(ctx, target, stuck)
+				h.killStuck(ctx, svc, stuck)
 				ev.Context = map[string]any{"killed_pid": stuck}
 			}
 			h.Log.Info("repairing", "service", target, "cmd", strings.Join(argv, " "), "attempt", st.attempt)
@@ -436,12 +446,21 @@ func (h *Healer) attempt(ctx context.Context, now time.Time, r rules.Rule, st *s
 }
 
 // killStuck SIGKILLs a service's main process and its direct children
-// (php-fpm workers would otherwise be orphaned and keep the socket).
-func (h *Healer) killStuck(ctx context.Context, svcID string, pid int) {
-	h.Log.Warn("restart left the same process running, killing it", "service", svcID, "pid", pid)
+// (php-fpm workers would otherwise be orphaned and keep the socket). A
+// systemd unit is killed whole, whatever its KillMode says.
+func (h *Healer) killStuck(ctx context.Context, svc detector.Service, pid int) {
+	h.Log.Warn("restart left the same process running, killing it", "service", svc.ID, "pid", pid)
+	if svc.Unit != "" {
+		h.Runner.Run(ctx, 10*time.Second, "systemctl", "kill", "--signal=KILL", "--", svc.Unit)
+	}
 	p := strconv.Itoa(pid)
 	h.Runner.Run(ctx, 10*time.Second, "pkill", "-KILL", "-P", p)
 	h.Runner.Run(ctx, 10*time.Second, "kill", "-KILL", p)
+}
+
+// alive reports whether a process still exists.
+func (h *Healer) alive(ctx context.Context, pid int) bool {
+	return h.Runner.Run(ctx, 5*time.Second, "kill", "-0", strconv.Itoa(pid)).OK()
 }
 
 // targets lists the services a repair rule acts on: its own service, or for

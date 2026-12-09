@@ -41,6 +41,9 @@ type alias struct {
 var aliases = []alias{
 	{regexp.MustCompile(`^nginx$`), detector.KindNginx},
 	{regexp.MustCompile(`^(apache2|httpd)$`), detector.KindApache},
+	// OpenLiteSpeed (CyberPanel): lsws and openlitespeed are aliases of lshttpd.
+	// It has no config test that can run beside the live server.
+	{regexp.MustCompile(`^(lshttpd|lsws|openlitespeed)$`), detector.KindOLS},
 	{regexp.MustCompile(`^(mysql|mysqld|mariadb)$`), detector.KindMySQL},
 	{regexp.MustCompile(`^postgresql([@-].+)?$`), detector.KindPostgreSQL},
 	{regexp.MustCompile(`^(redis|redis-server)$`), detector.KindRedis},

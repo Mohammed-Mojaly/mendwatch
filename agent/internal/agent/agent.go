@@ -52,6 +52,8 @@ type Agent struct {
 	CheckInterval  time.Duration
 	SampleInterval time.Duration
 	RescanInterval time.Duration
+	// QuickRescan follows a service coming up: its sockets exist only now.
+	QuickRescan time.Duration
 
 	mu        sync.Mutex
 	services  []detector.Service
@@ -86,6 +88,9 @@ func (a *Agent) setup() {
 		}
 		if a.RescanInterval <= 0 {
 			a.RescanInterval = 5 * time.Minute
+		}
+		if a.QuickRescan <= 0 {
+			a.QuickRescan = 15 * time.Second
 		}
 		a.states = map[string]string{}
 		a.policies = make(chan protocol.Policy, 1)
@@ -189,13 +194,19 @@ func (a *Agent) Run(ctx context.Context) error {
 		if sample {
 			nextSample = now.Add(a.SampleInterval)
 		}
-		a.cycle(ctx, now, sample)
+		if a.cycle(ctx, now, sample) {
+			if quick := now.Add(a.QuickRescan); quick.Before(nextRescan) {
+				nextRescan = quick
+			}
+		}
 		nextCheck = now.Add(a.CheckInterval)
 	}
 }
 
 // cycle checks every service, optionally samples metrics, and runs the healer.
-func (a *Agent) cycle(ctx context.Context, now time.Time, sample bool) {
+// It reports whether a service it had seen down came up: its probes are
+// worth rediscovering soon.
+func (a *Agent) cycle(ctx context.Context, now time.Time, sample bool) (started bool) {
 	a.mu.Lock()
 	svcs := slices.Clone(a.services)
 	a.mu.Unlock()
@@ -204,7 +215,7 @@ func (a *Agent) cycle(ctx context.Context, now time.Time, sample bool) {
 	if ctx.Err() != nil {
 		// The agent is stopping: probes and systemctl calls were cut short, so
 		// their failures say nothing about the services.
-		return
+		return false
 	}
 	for _, s := range svcs {
 		r := results[s.ID]
@@ -213,6 +224,9 @@ func (a *Agent) cycle(ctx context.Context, now time.Time, sample bool) {
 			continue
 		}
 		a.states[s.ID] = r.State
+		if seen && r.State == protocol.StateRunning {
+			started = true
+		}
 		if seen {
 			a.Log.Info("service state changed", "service", s.ID, "from", prev, "to", r.State, "reason", r.Reason)
 		}
@@ -239,6 +253,7 @@ func (a *Agent) cycle(ctx context.Context, now time.Time, sample bool) {
 	}
 
 	a.Healer.Step(ctx, healer.Observation{Health: results, Services: a.lastSvc, Server: a.lastSrv})
+	return started
 }
 
 func (a *Agent) rescan(ctx context.Context) {

@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -111,9 +112,92 @@ func TestQuestionsOnlyGoToTheProtocolsPort(t *testing.T) {
 		{"memcached", tcp("[::1]:11211"), true},
 		{"php-fpm", tcp("127.0.0.1:9000"), true},
 		{"ssh", tcp("127.0.0.1:22"), false},
+		{"nginx", tcp("127.0.0.1:443"), true},
+		{"openlitespeed", tcp("127.0.0.1:80"), true},
+		{"apache", detector.Probe{Type: "unix", Address: "/run/apache.sock"}, false},
 	} {
 		if _, ask := question(tc.kind, tc.p); ask != tc.ask {
 			t.Errorf("%s %s: ask %v", tc.kind, tc.p.Address, ask)
 		}
+	}
+}
+
+// Web servers are asked a server-level request on TCP, at most once per
+// HTTPEvery while they answer, and on every check once they stop.
+func TestWebServersAreAskedAtMostOncePerInterval(t *testing.T) {
+	serve := func(answer bool) (string, *atomic.Int32) {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { ln.Close() })
+		var asked atomic.Int32
+		go func() {
+			for {
+				c, err := ln.Accept()
+				if err != nil {
+					return
+				}
+				go func() {
+					defer c.Close()
+					b := make([]byte, len(httpOptions))
+					if _, err := io.ReadFull(c, b); err != nil {
+						return // connect-only check
+					}
+					if string(b) != httpOptions {
+						t.Errorf("asked %q", b)
+					}
+					asked.Add(1)
+					if answer {
+						c.Write([]byte("HTTP/1.0 400 Bad Request\r\n\r\n"))
+					} else {
+						time.Sleep(time.Second)
+					}
+				}()
+			}
+		}()
+		return ln.Addr().String(), &asked
+	}
+	fx := procfs.Fixture{Root: t.TempDir()}
+	if err := fx.AddProc(10, 1, "x", 0, 0, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.WriteFile("/x.pid", "10"); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(1000, 0)
+	c := &Checker{Root: fx.Root, Runner: runner.NewFake(), ProbeTimeout: 200 * time.Millisecond, Now: func() time.Time { return now }}
+	check := func(kind, addr string) string {
+		s := detector.Service{ID: kind + addr, Kind: kind, PidFile: "/x.pid", Probes: []detector.Probe{{Type: "tcp", Address: addr}}}
+		return c.Check(context.Background(), []detector.Service{s})[s.ID].State
+	}
+
+	live, liveAsked := serve(true)
+	for i := 0; i < 3; i++ {
+		if st := check("nginx", live); st != protocol.StateRunning {
+			t.Fatalf("answering nginx is %s", st)
+		}
+		now = now.Add(10 * time.Second)
+	}
+	if n := liveAsked.Load(); n != 1 {
+		t.Fatalf("asked %d times in 30s, want 1", n)
+	}
+	now = now.Add(time.Minute)
+	check("nginx", live)
+	if n := liveAsked.Load(); n != 2 {
+		t.Fatalf("asked %d times after a minute, want 2", n)
+	}
+
+	stuck, stuckAsked := serve(false)
+	for _, kind := range []string{"apache", "openlitespeed"} {
+		for i := 0; i < 2; i++ {
+			if st := check(kind, stuck); st != protocol.StateDegraded {
+				t.Fatalf("silent %s is %s", kind, st)
+			}
+			now = now.Add(10 * time.Second)
+		}
+	}
+	if n := stuckAsked.Load(); n != 4 {
+		t.Fatalf("silent server asked %d times, want every check (4)", n)
 	}
 }

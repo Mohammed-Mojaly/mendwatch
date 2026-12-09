@@ -9,7 +9,15 @@ import (
 	"time"
 
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/brand"
 )
+
+// httpOptions asks a web server about itself; the user agent names the probe
+// in access logs.
+const httpOptions = "OPTIONS * HTTP/1.0\r\nUser-Agent: " + brand.Name + "-probe\r\n\r\n"
+
+// webKinds answer HTTP on their TCP sockets.
+var webKinds = map[string]bool{detector.KindNginx: true, detector.KindApache: true, detector.KindOLS: true}
 
 // A connection being accepted proves only that the kernel listens on the
 // socket: it does so for a frozen process, or one whose workers are all
@@ -17,8 +25,10 @@ import (
 // to answer, without logging in or running anything. Any answer counts, even
 // an error or a closed connection; only silence fails.
 //
-// HTTP servers are not asked: a request reaches the site's application or
-// fills the access log with errors on every check.
+// HTTP servers are asked "OPTIONS *", which the server answers itself
+// without reaching a site's application. It still writes a line to the access
+// log, so while a web server answers it is asked at most once per HTTPEvery;
+// once it falls silent it is asked on every check until it answers again.
 
 // errNoAnswer is a probe that connected but heard nothing back.
 var errNoAnswer = errors.New("connected, but no answer")
@@ -41,6 +51,9 @@ func question(kind string, p detector.Probe) (string, bool) {
 		return "version\r\n", port(p) == "11211"
 	case "php-fpm":
 		return fcgiGetValues, true
+	}
+	if webKinds[kind] {
+		return httpOptions, p.Type == "tcp"
 	}
 	return "", false
 }

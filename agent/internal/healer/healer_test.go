@@ -612,7 +612,7 @@ func TestStuckProcessIsKilledBeforeTheSecondRestart(t *testing.T) {
 	f.at(2*time.Minute+5*time.Second, unresponsive(4242)) // attempt 2: same process
 	calls := f.run.Calls()
 	n := len(calls)
-	if f.restarts() != 2 || n < 3 ||
+	if f.restarts() != 2 || n < 4 || strings.Join(calls[n-4], " ") != "systemctl kill --signal=KILL -- nginx.service" ||
 		strings.Join(calls[n-3], " ") != "pkill -KILL -P 4242" || strings.Join(calls[n-2], " ") != "kill -KILL 4242" ||
 		calls[n-1][1] != "restart" {
 		t.Fatalf("attempt 2 must kill the stuck process, then restart: %v", calls)
@@ -646,5 +646,29 @@ func TestRecoveryAfterAFailedRepairIsReported(t *testing.T) {
 		protocol.EventHealAttempt, protocol.EventHealFailed, protocol.EventRuleRecovered)
 	if f.restarts() != 3 {
 		t.Fatalf("restarts %d", f.restarts())
+	}
+}
+
+// OpenLiteSpeed's unit has KillMode=none: restarting it while frozen leaves
+// the unit stopped, without a main PID, and the frozen processes alive. That
+// is not a successful repair; the next attempt kills the whole unit.
+func TestRestartThatLeavesTheServiceStoppedIsNotASuccess(t *testing.T) {
+	r := rules.Unresponsive()[0]
+	f := newFixture(t, protocol.Policy{Rules: []rules.Rule{r}}, nginx())
+	stopped := Observation{Health: map[string]health.Result{"generic:nginx": {ID: "generic:nginx", State: protocol.StateStopped}}}
+	f.run.Set(runner.Result{}, "kill", "-0", "4242") // the frozen process is still there
+	f.at(0, unresponsive(4242))
+	f.at(time.Minute, unresponsive(4242)) // attempt 1
+	f.at(time.Minute+5*time.Second, stopped)
+	if n := f.sink.count(protocol.EventHealSucceeded); n != 0 {
+		t.Fatalf("a stopped service was reported healed: %v", f.sink.kinds())
+	}
+	f.at(2*time.Minute+5*time.Second, stopped) // attempt 2: old process still alive
+	if f.restarts() != 2 || f.run.Count("systemctl", "kill", "--signal=KILL", "--", "nginx.service") != 1 {
+		t.Fatalf("attempt 2 must kill the unit, then restart: %v", f.run.Calls())
+	}
+	f.at(2*time.Minute+10*time.Second, up)
+	if n := f.sink.count(protocol.EventHealSucceeded); n != 1 {
+		t.Fatalf("events %v", f.sink.kinds())
 	}
 }

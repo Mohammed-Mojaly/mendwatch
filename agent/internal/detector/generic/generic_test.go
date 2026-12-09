@@ -9,6 +9,7 @@ import (
 
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/runner"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/rules"
 )
 
 // fixtureEnv serves the captured systemctl outputs of a fixture host.
@@ -232,5 +233,30 @@ func TestVersion(t *testing.T) {
 		if got := version("postgresql", n); got != want {
 			t.Errorf("version(%s) = %q want %q", n, got, want)
 		}
+	}
+}
+
+// CyberPanel 3 on Ubuntu 26.04: OpenLiteSpeed runs as lshttpd.service (with
+// lsws and openlitespeed as aliases), next to MariaDB, Redis and Memcached.
+func TestCyberPanel(t *testing.T) {
+	env, _ := fixtureEnv(t, "cyberpanel")
+	svcs, err := New().Services(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"generic:cron", "generic:lshttpd", "generic:mariadb", "generic:memcached",
+		"generic:mendwatch-agent", "generic:redis-server", "generic:ssh",
+	}
+	if got := ids(svcs); !slices.Equal(got, want) {
+		t.Fatalf("ids:\n got %v\nwant %v", got, want)
+	}
+	ols := detector.ByID(svcs)["generic:lshttpd"]
+	if ols.Kind != detector.KindOLS || ols.Protected || ols.MainPID != 99198 || ols.TestCmd != nil ||
+		!slices.Equal(ols.RestartCmd, []string{"systemctl", "restart", "lshttpd.service"}) {
+		t.Fatalf("openlitespeed = %+v", ols)
+	}
+	if !slices.Contains(rules.RepairableKinds, ols.Kind) {
+		t.Fatalf("kind %q is not repaired by the default rules", ols.Kind)
 	}
 }

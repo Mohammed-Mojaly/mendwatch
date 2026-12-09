@@ -1,0 +1,216 @@
+acpid.service                                         loaded    inactive dead    ACPI event daemon
+apparmor.service                                      loaded    active   exited  Load AppArmor profiles
+apport-autoreport.service                             loaded    inactive dead    Process error reports when automatic reporting is enabled
+apport.service                                        loaded    active   exited  automatic crash report generation
+apt-daily-upgrade.service                             loaded    inactive dead    Daily apt upgrade and clean activities
+apt-daily.service                                     loaded    inactive dead    Daily apt download activities
+atd.service                                           loaded    active   running Deferred execution scheduler
+auditd.service                                        not-found inactive dead    auditd.service
+blk-availability.service                              loaded    active   exited  Availability of block devices
+chrony.service                                        loaded    active   running chrony, an NTP client/server
+cloud-config.service                                  loaded    failed   failed  Cloud-init: Config Stage
+cloud-final.service                                   loaded    failed   failed  Cloud-init: Final Stage
+cloud-init-hotplugd.service                           loaded    inactive dead    Cloud-init: Hotplug Hook
+cloud-init-local.service                              loaded    active   exited  Cloud-init: Local Stage (pre-network)
+cloud-init-main.service                               loaded    failed   failed  Cloud-init: Single Process
+cloud-init-network.service                            loaded    failed   failed  Cloud-init: Network Stage
+connman.service                                       not-found inactive dead    connman.service
+console-screen.service                                not-found inactive dead    console-screen.service
+console-setup.service                                 loaded    active   exited  Set console font and keymap
+cp-install.service                                    loaded    inactive dead    [systemd-run] /usr/bin/bash -c "./cyberpanel.sh -v ols -m -a < /dev/null > /root/cp/install.log 2>&1"
+cron.service                                          loaded    active   running Regular background program processing daemon
+dbus.service                                          loaded    active   running D-Bus System Message Bus
+display-manager.service                               not-found inactive dead    display-manager.service
+dm-event.service                                      loaded    inactive dead    Device-mapper event daemon
+dmesg.service                                         loaded    inactive dead    Save initial kernel messages after boot
+dpkg-db-backup.service                                loaded    inactive dead    Daily dpkg database backup service
+dracut-cmdline.service                                loaded    inactive dead    dracut cmdline hook
+dracut-initqueue.service                              loaded    inactive dead    dracut initqueue hook
+dracut-mount.service                                  loaded    inactive dead    dracut mount hook
+dracut-pre-mount.service                              loaded    inactive dead    dracut pre-mount hook
+dracut-pre-pivot.service                              loaded    inactive dead    dracut pre-pivot and cleanup hook
+dracut-pre-trigger.service                            loaded    inactive dead    dracut pre-trigger hook
+dracut-pre-udev.service                               loaded    inactive dead    dracut pre-udev hook
+dracut-shutdown-onfailure.service                     loaded    inactive dead    Service executing upon dracut-shutdown failure to perform cleanup
+dracut-shutdown.service                               loaded    active   exited  Restore /run/initramfs on shutdown
+e2scrub_all.service                                   loaded    inactive dead    Online ext4 Metadata Check for All Filesystems
+e2scrub_reap.service                                  loaded    inactive dead    Remove Stale Online ext4 Metadata Check Snapshots
+ebtables.service                                      not-found inactive dead    ebtables.service
+emergency.service                                     loaded    inactive dead    Emergency Shell
+fastapi_ssh_server.service                            loaded    active   running FastAPI SSH Web Terminal Server
+fcoe.service                                          not-found inactive dead    fcoe.service
+finalrd.service                                       loaded    active   exited  Create final runtime dir for shutdown pivot root
+firewalld.service                                     loaded    active   running firewalld - dynamic firewall daemon
+fstrim.service                                        loaded    inactive dead    Discard unused blocks on filesystems from /etc/fstab
+getty-static.service                                  loaded    inactive dead    getty on tty2-tty6 if dbus and logind are not available
+getty@tty1.service                                    loaded    active   running Getty on tty1
+grub-initrd-fallback.service                          loaded    inactive dead    GRUB failed boot detection
+grub2-common.service                                  loaded    inactive dead    Record successful boot for GRUB
+hv_kvp_daemon.service                                 not-found inactive dead    hv_kvp_daemon.service
+initrd-cleanup.service                                loaded    inactive dead    Cleaning Up and Shutting Down Daemons
+initrd-parse-etc.service                              loaded    inactive dead    Mountpoints Configured in the Real Root
+initrd-switch-root.service                            loaded    inactive dead    Switch Root
+initrd-udevadm-cleanup-db.service                     loaded    inactive dead    Cleanup udev Database
+ip6tables.service                                     not-found inactive dead    ip6tables.service
+ipset.service                                         not-found inactive dead    ipset.service
+iptables.service                                      not-found inactive dead    iptables.service
+iscsi-shutdown.service                                not-found inactive dead    iscsi-shutdown.service
+iscsid.service                                        loaded    inactive dead    iSCSI initiator daemon (iscsid)
+kbd.service                                           not-found inactive dead    kbd.service
+keyboard-setup.service                                loaded    active   exited  Set the console keyboard layout
+kmod-static-nodes.service                             loaded    active   exited  Create List of Static Device Nodes
+ldconfig.service                                      loaded    inactive dead    Rebuild Dynamic Linker Cache
+logrotate.service                                     loaded    inactive dead    Rotate log files
+lscpd.service                                         loaded    active   running LSCPD Daemon
+lshttpd.service                                       loaded    active   running OpenLiteSpeed HTTP Server
+lvm2-activation-early.service                         not-found inactive dead    lvm2-activation-early.service
+lvm2-lvmpolld.service                                 loaded    inactive dead    LVM2 poll daemon
+lvm2-monitor.service                                  loaded    active   exited  Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling
+man-db.service                                        loaded    inactive dead    Daily man-db regeneration
+mariadb.service                                       loaded    active   running MariaDB 11.8.6 database server
+memcached.service                                     loaded    active   running memcached daemon
+mendwatch-agent.service                               loaded    active   running Mendwatch agent (monitoring and self-healing)
+mkinitcpio-generate-shutdown-ramfs.service            not-found inactive dead    mkinitcpio-generate-shutdown-ramfs.service
+modprobe@configfs.service                             loaded    inactive dead    Load Kernel Module configfs
+modprobe@dm_mod.service                               loaded    inactive dead    Load Kernel Module dm_mod
+modprobe@dm_multipath.service                         loaded    inactive dead    Load Kernel Module dm_multipath
+modprobe@drm.service                                  loaded    inactive dead    Load Kernel Module drm
+modprobe@efi_pstore.service                           loaded    inactive dead    Load Kernel Module efi_pstore
+modprobe@fuse.service                                 loaded    inactive dead    Load Kernel Module fuse
+modprobe@loop.service                                 loaded    inactive dead    Load Kernel Module loop
+motd-news.service                                     loaded    inactive dead    Message of the Day
+multipathd-queueing.service                           loaded    active   exited  Enable queuing for multipath maps
+multipathd.service                                    loaded    active   running Device-Mapper Multipath Device Controller
+netplan-configure.service                             loaded    active   exited  Netplan Backend Configuration
+netplan-ovs-cleanup.service                           loaded    inactive dead    OpenVSwitch configuration for cleanup
+networkd-dispatcher.service                           loaded    active   running Dispatcher daemon for systemd-networkd
+networking.service                                    not-found inactive dead    networking.service
+NetworkManager.service                                not-found inactive dead    NetworkManager.service
+nghttpx.service                                       loaded    active   running HTTP/2 proxy
+ntp.service                                           not-found inactive dead    ntp.service
+ntpsec.service                                        not-found inactive dead    ntpsec.service
+open-iscsi.service                                    loaded    inactive dead    Login to default iSCSI targets
+open-vm-tools.service                                 loaded    inactive dead    Service for virtual machines hosted on VMware
+openntpd.service                                      not-found inactive dead    openntpd.service
+ovsdb-server.service                                  not-found inactive dead    ovsdb-server.service
+packagekit.service                                    loaded    active   running PackageKit Daemon
+phpsessionclean.service                               loaded    inactive dead    Clean php session files
+plymouth-halt.service                                 loaded    inactive dead    Show Plymouth Halt Screen
+plymouth-kexec.service                                loaded    inactive dead    Show Plymouth Reboot with kexec Screen
+plymouth-poweroff.service                             loaded    inactive dead    Show Plymouth Power Off Screen
+plymouth-quit-wait.service                            loaded    active   exited  Hold until boot process finishes up
+plymouth-quit.service                                 loaded    active   exited  Terminate Plymouth Boot Screen
+plymouth-read-write.service                           loaded    active   exited  Tell Plymouth To Write Out Runtime Data
+plymouth-reboot.service                               loaded    inactive dead    Show Plymouth Reboot Screen
+plymouth-start.service                                loaded    inactive dead    Show Plymouth Boot Screen
+plymouth-switch-root-initramfs.service                loaded    inactive dead    Tell Plymouth To Jump To initramfs
+plymouth-switch-root.service                          loaded    inactive dead    Plymouth switch root service
+polkit.service                                        loaded    active   running Authorization Manager
+pollinate.service                                     loaded    inactive dead    Pollinate to seed the pseudo random number generator
+qemu-guest-agent.service                              loaded    active   running QEMU Guest Agent
+quotaon-root.service                                  loaded    inactive dead    Enable Root File System Quotas
+rbdmap.service                                        not-found inactive dead    rbdmap.service
+rc-local.service                                      loaded    active   exited  /etc/rc.local Compatibility
+redis-server.service                                  loaded    active   running Advanced key-value store
+rescue.service                                        loaded    inactive dead    Rescue Shell
+rsyslog.service                                       loaded    active   running System Logging Service
+secureboot-db.service                                 loaded    inactive dead    Secure Boot updates for DB and DBX
+serial-getty@ttyS0.service                            loaded    active   running Serial Getty on ttyS0
+setvtrgb.service                                      loaded    active   exited  Set console scheme
+snapd.apparmor.service                                loaded    active   exited  Load AppArmor profiles managed internally by snapd
+snapd.autoimport.service                              loaded    inactive dead    Auto import assertions from block devices
+snapd.core-fixup.service                              loaded    inactive dead    Automatically repair incorrect owner/permissions on core devices
+snapd.failure.service                                 loaded    inactive dead    Failure handling of the snapd snap
+snapd.recovery-chooser-trigger.service                loaded    inactive dead    Wait for the Ubuntu Core chooser trigger
+snapd.seeded.service                                  loaded    active   exited  Wait until snapd is fully seeded
+snapd.service                                         loaded    inactive dead    Snap Daemon
+snapd.snap-repair.service                             loaded    inactive dead    Automatically fetch and run repair assertions
+snapd.system-shutdown.service                         loaded    inactive dead    Ubuntu core (all-snaps) system shutdown helper setup service
+ssh.service                                           loaded    active   running OpenBSD Secure Shell server
+sshd-keygen.service                                   loaded    inactive dead    Generate sshd host keys on first boot
+sshd@sshd-keygen.service                              loaded    inactive dead    OpenBSD Secure Shell server per-connection daemon
+sysstat-collect.service                               loaded    inactive dead    system activity accounting tool
+sysstat-rotate.service                                loaded    inactive dead    system activity accounting tool
+sysstat-summary.service                               loaded    inactive dead    Generate a daily summary of process accounting
+sysstat.service                                       loaded    active   exited  Resets System Activity Logs
+systemd-ask-password-console.service                  loaded    inactive dead    Dispatch Password Requests to Console
+systemd-ask-password-plymouth.service                 loaded    inactive dead    Forward Password Requests to Plymouth
+systemd-ask-password-wall.service                     loaded    inactive dead    Forward Password Requests to Wall
+systemd-battery-check.service                         loaded    inactive dead    Early Battery Level Check
+systemd-binfmt.service                                loaded    active   exited  Set Up Additional Binary Formats
+systemd-bsod.service                                  loaded    inactive dead    Display Boot-Time Emergency Messages In Full Screen
+systemd-confext-initrd.service                        loaded    inactive dead    Merge System Configuration Images into /etc/
+systemd-confext.service                               loaded    inactive dead    Merge System Configuration Images into /etc/
+systemd-firstboot.service                             loaded    inactive dead    Initial Setup
+systemd-fsck-root.service                             loaded    active   exited  File System Check on Root Device
+systemd-fsck@dev-disk-by\x2duuid-04C8\x2d0F4C.service loaded    active   exited  File System Check on /dev/disk/by-uuid/04C8-0F4C
+systemd-halt.service                                  loaded    inactive dead    System Halt
+systemd-hibernate-clear.service                       loaded    inactive dead    Clear Stale Hibernate Storage Info
+systemd-hibernate-resume.service                      loaded    inactive dead    Resume from hibernation
+systemd-hibernate.service                             loaded    inactive dead    System Hibernate
+systemd-hostnamed.service                             loaded    inactive dead    Hostname Service
+systemd-hwdb-update.service                           loaded    inactive dead    Rebuild Hardware Database
+systemd-hybrid-sleep.service                          loaded    inactive dead    System Hybrid Suspend+Hibernate
+systemd-journal-catalog-update.service                loaded    inactive dead    Rebuild Journal Catalog
+systemd-journal-flush.service                         loaded    active   exited  Flush Journal to Persistent Storage
+systemd-journald.service                              loaded    active   running Journal Service
+systemd-kexec.service                                 loaded    inactive dead    Reboot via kexec
+systemd-logind.service                                loaded    active   running User Login Management
+systemd-machine-id-commit.service                     loaded    inactive dead    Save Transient machine-id to Disk
+systemd-modules-load.service                          loaded    active   exited  Load Kernel Modules
+systemd-networkd-persistent-storage.service           loaded    active   exited  Enable Persistent Storage in systemd-networkd
+systemd-networkd-wait-online.service                  loaded    active   exited  Wait for Network to be Online
+systemd-networkd.service                              loaded    active   running Network Management
+systemd-oomd.service                                  not-found inactive dead    systemd-oomd.service
+systemd-pcrmachine.service                            loaded    inactive dead    TPM PCR Machine ID Measurement
+systemd-pcrnvdone.service                             loaded    inactive dead    TPM PCR NvPCR Initialization Separator
+systemd-pcrphase-initrd.service                       loaded    inactive dead    TPM PCR Barrier (initrd)
+systemd-pcrphase-sysinit.service                      loaded    inactive dead    TPM PCR Barrier (Initialization)
+systemd-pcrphase.service                              loaded    inactive dead    TPM PCR Barrier (User)
+systemd-pcrproduct.service                            loaded    inactive dead    TPM NvPCR Product ID Measurement
+systemd-poweroff.service                              loaded    inactive dead    System Power Off
+systemd-pstore.service                                loaded    inactive dead    Platform Persistent Storage Archival
+systemd-quotacheck-root.service                       loaded    inactive dead    Root File System Quota Check
+systemd-quotacheck.service                            not-found inactive dead    systemd-quotacheck.service
+systemd-random-seed.service                           loaded    active   exited  Load/Save OS Random Seed
+systemd-reboot.service                                loaded    inactive dead    System Reboot
+systemd-remount-fs.service                            loaded    active   exited  Remount Root and Kernel File Systems
+systemd-resolved.service                              loaded    active   running Network Name Resolution
+systemd-rfkill.service                                loaded    inactive dead    Load/Save RF Kill Switch Status
+systemd-soft-reboot.service                           loaded    inactive dead    Reboot System Userspace
+systemd-suspend-then-hibernate.service                loaded    inactive dead    System Suspend then Hibernate
+systemd-suspend.service                               loaded    inactive dead    System Suspend
+systemd-sysctl.service                                loaded    active   exited  Apply Kernel Variables
+systemd-sysext-initrd.service                         loaded    inactive dead    Merge System Extension Images into /usr/ and /opt/
+systemd-sysext.service                                loaded    inactive dead    Merge System Extension Images into /usr/ and /opt/
+systemd-sysusers.service                              loaded    inactive dead    Create System Users
+systemd-tmpfiles-clean.service                        loaded    inactive dead    Cleanup of Temporary Directories
+systemd-tmpfiles-setup-dev-early.service              loaded    active   exited  Create Static Device Nodes in /dev gracefully
+systemd-tmpfiles-setup-dev.service                    loaded    active   exited  Create Static Device Nodes in /dev
+systemd-tmpfiles-setup.service                        loaded    active   exited  Create System Files and Directories
+systemd-tpm2-setup-early.service                      loaded    inactive dead    Early TPM SRK Setup
+systemd-tpm2-setup.service                            loaded    inactive dead    TPM SRK Setup
+systemd-udev-load-credentials.service                 loaded    active   exited  Load udev Rules from Credentials
+systemd-udev-settle.service                           loaded    inactive dead    Wait for udev To Complete Device Initialization
+systemd-udev-trigger.service                          loaded    active   exited  Coldplug All udev Devices
+systemd-udevd.service                                 loaded    active   running Rule-based Manager for Device Events and Files
+systemd-update-done.service                           loaded    inactive dead    Update is Completed
+systemd-user-sessions.service                         loaded    active   exited  Permit User Sessions
+systemd-vconsole-setup.service                        not-found inactive dead    systemd-vconsole-setup.service
+tpm-udev.service                                      loaded    inactive dead    Handle dynamically added tpm devices
+ua-auto-attach.service                                not-found inactive dead    ua-auto-attach.service
+ua-reboot-cmds.service                                loaded    inactive dead    Ubuntu Pro reboot cmds
+ua-timer.service                                      loaded    inactive dead    Ubuntu Pro Timer for running repeated jobs
+ubuntu-advantage-cloud-id-shim.service                not-found inactive dead    ubuntu-advantage-cloud-id-shim.service
+ubuntu-advantage.service                              loaded    inactive dead    Ubuntu Pro Background Auto Attach
+ufw.service                                           not-found active   exited  ufw.service
+unattended-upgrades.service                           loaded    active   running Unattended Upgrades Shutdown
+update-notifier-download.service                      loaded    inactive dead    Download data for packages that failed at package install time
+update-notifier-motd.service                          loaded    inactive dead    Check to see whether there is a new version of Ubuntu available
+user-runtime-dir@0.service                            loaded    active   exited  User Runtime Directory /run/user/0
+user@0.service                                        loaded    active   running User Manager for UID 0
+uuidd.service                                         loaded    inactive dead    Daemon for generating UUIDs
+vgauth.service                                        loaded    inactive dead    Authentication service for virtual machines hosted on VMware
+xfs_scrub_all.service                                 loaded    inactive dead    Online XFS Metadata Check for All Filesystems
+xfs_scrub_all_fail.service                            loaded    inactive dead    Online XFS Metadata Check for All Filesystems Failure Reporting
+zfs-mount.service                                     not-found inactive dead    zfs-mount.service

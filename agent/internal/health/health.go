@@ -53,6 +53,12 @@ type Checker struct {
 	ProbeTimeout time.Duration
 	Parallel     int
 	Log          *slog.Logger
+	// HTTPEvery spaces the questions to a web server that answers (default 1m).
+	HTTPEvery time.Duration
+	Now       func() time.Time
+
+	mu       sync.Mutex
+	webAsked map[string]time.Time // probe → when a web server last answered
 }
 
 const cmdTimeout = 15 * time.Second
@@ -251,6 +257,46 @@ func (c *Checker) unitStates(ctx context.Context, svcs []detector.Service) map[s
 	return out
 }
 
+// mayAsk spaces the questions to a web server that keeps answering.
+func (c *Checker) mayAsk(s detector.Service, p detector.Probe) bool {
+	if !webKinds[s.Kind] {
+		return true
+	}
+	every := c.HTTPEvery
+	if every <= 0 {
+		every = time.Minute
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	last, ok := c.webAsked[s.ID+"|"+p.Address]
+	return !ok || c.now().Sub(last) >= every
+}
+
+// asked records when a web server answered; silence clears it, so the next
+// check asks again.
+func (c *Checker) asked(s detector.Service, p detector.Probe, ok bool) {
+	if !webKinds[s.Kind] {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.webAsked == nil {
+		c.webAsked = map[string]time.Time{}
+	}
+	if ok {
+		c.webAsked[s.ID+"|"+p.Address] = c.now()
+	} else {
+		delete(c.webAsked, s.ID+"|"+p.Address)
+	}
+}
+
+func (c *Checker) now() time.Time {
+	if c.Now != nil {
+		return c.Now()
+	}
+	return time.Now()
+}
+
 func (c *Checker) probe(ctx context.Context, s detector.Service, r *Result) {
 	timeout := c.ProbeTimeout
 	if timeout <= 0 {
@@ -267,8 +313,9 @@ func (c *Checker) probe(ctx context.Context, s detector.Service, r *Result) {
 		conn, err := dial(pctx, p.Type, p.Address)
 		cancel()
 		if err == nil {
-			if q, ask := question(s.Kind, p); ask {
+			if q, ask := question(s.Kind, p); ask && c.mayAsk(s, p) {
 				err = awaitAnswer(conn, q, timeout)
+				c.asked(s, p, err == nil)
 			}
 			conn.Close()
 		}
