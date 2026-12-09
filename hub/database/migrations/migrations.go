@@ -10,4 +10,5 @@ var All = []db.Migration{
 	{Name: "2026_12_06_000001_seed_default_rules", Run: seedDefaultRules},
 	{Name: "2026_12_07_000000_notification_templates", Run: notificationTemplates},
 	{Name: "2026_12_08_000000_seed_unresponsive_rules", Run: seedUnresponsiveRules},
+	{Name: "2026_12_09_000000_seed_crash_loop_rule", Run: seedCrashLoopRule},
 }

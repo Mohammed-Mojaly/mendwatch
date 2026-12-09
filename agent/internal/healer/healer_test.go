@@ -672,3 +672,45 @@ func TestRestartThatLeavesTheServiceStoppedIsNotASuccess(t *testing.T) {
 		t.Fatalf("events %v", f.sink.kinds())
 	}
 }
+
+// systemd brings a crashing service back within seconds, so only its restart
+// counter shows the crashes. Three within an hour raise the alert; it clears
+// once they age out. Restarts before the agent started are not counted.
+func TestServiceThatKeepsCrashingIsReported(t *testing.T) {
+	f := newFixture(t, protocol.Policy{Rules: []rules.Rule{rules.CrashLoop()}}, nginx())
+	restarts := func(n int) Observation {
+		return Observation{Health: map[string]health.Result{"generic:nginx": {ID: "generic:nginx", State: protocol.StateRunning, Restarts: n}}}
+	}
+	f.at(0, restarts(7)) // baseline
+	f.at(time.Minute, restarts(8))
+	f.at(10*time.Minute, restarts(9))
+	if n := f.sink.count(protocol.EventRuleFired); n != 0 {
+		t.Fatalf("fired after 2 restarts: %v", f.sink.kinds())
+	}
+	f.at(20*time.Minute, restarts(10))
+	if ev := f.sink.last(); ev.Kind != protocol.EventRuleFired || ev.Observed != "3" {
+		t.Fatalf("third restart within the hour: %+v", ev)
+	}
+	if f.restarts() != 0 {
+		t.Fatal("the crash rule must only notify")
+	}
+	f.at(time.Hour+time.Minute, restarts(10)) // the first restart aged out
+	if ev := f.sink.last(); ev.Kind != protocol.EventRuleRecovered {
+		t.Fatalf("expected recovery, got %v", f.sink.kinds())
+	}
+
+	g := newFixture(t, protocol.Policy{Rules: []rules.Rule{rules.CrashLoop()}}, nginx())
+	g.at(0, restarts(5))
+	g.at(time.Minute, restarts(0)) // started by hand: counter reset
+	g.at(2*time.Minute, restarts(1))
+	g.at(3*time.Minute, restarts(2))
+	if n := g.sink.count(protocol.EventRuleFired); n != 0 {
+		t.Fatalf("a counter reset counted as restarts: %v", g.sink.kinds())
+	}
+	h := newFixture(t, protocol.Policy{Rules: []rules.Rule{rules.CrashLoop()}}, nginx())
+	h.at(0, restarts(-1))
+	h.at(time.Minute, restarts(-1))
+	if n := len(h.sink.kinds()); n != 0 {
+		t.Fatalf("unknown counter: %v", h.sink.kinds())
+	}
+}

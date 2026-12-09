@@ -221,7 +221,7 @@ func schema() map[string]any {
 		"actions":        []string{rules.ActionRestart, rules.ActionReload, rules.ActionNotify},
 		"notify":         []string{rules.NotifyAlways, rules.NotifyOnFailure, rules.NotifyNever},
 		"severities":     []string{rules.SeverityInfo, rules.SeverityWarning, rules.SeverityCritical},
-		"targets":        []string{rules.TargetKind, rules.TargetServer, rules.TargetProtected},
+		"targets":        []string{rules.TargetKind, rules.TargetServer, rules.TargetProtected, rules.TargetAll},
 		"scopes":         []string{rules.ScopeGlobal, rules.ScopeGroup, rules.ScopeServer, rules.ScopeService},
 		"events":         notify.Events,
 		"limits":         map[string]any{"max_attempts": rules.MaxAttemptsLimit},

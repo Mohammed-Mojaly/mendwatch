@@ -310,8 +310,12 @@ func TestPolicyAndCommands(t *testing.T) {
 	hub.next(protocol.TypeHello)
 
 	// An invalid policy is ignored and not persisted.
-	hub.send(conn, protocol.TypePolicy, protocol.Policy{Version: 9, Rules: []rules.Rule{{Name: ""}}})
-	p := protocol.Policy{Version: 10, Rules: rules.Defaults()[:1], MaintenanceServices: []string{"generic:nginx"}}
+	hub.send(conn, protocol.TypePolicy, protocol.Policy{Version: 9, CustomUnits: make([]string, protocol.MaxCustomUnits+1)})
+	// A rule this agent does not understand (from a newer hub) is dropped;
+	// the rest of the policy applies.
+	newer := rules.Defaults()[0]
+	newer.Name, newer.Target = "from a newer hub", rules.Target{Type: "galaxy"}
+	p := protocol.Policy{Version: 10, Rules: []rules.Rule{rules.Defaults()[0], newer}, MaintenanceServices: []string{"generic:nginx"}}
 	hub.send(conn, protocol.TypePolicy, p)
 	waitFor(t, "policy", func() bool {
 		a.rec.mu.Lock()
@@ -319,7 +323,8 @@ func TestPolicyAndCommands(t *testing.T) {
 		return len(a.rec.policies) == 1
 	})
 	saved, err := a.store.Load()
-	if err != nil || saved.Version != 10 || saved.MaintenanceServices[0] != "generic:nginx" {
+	if err != nil || saved.Version != 10 || saved.MaintenanceServices[0] != "generic:nginx" ||
+		len(saved.Rules) != 1 || saved.Rules[0].ID != rules.Defaults()[0].ID {
 		t.Fatalf("persisted %+v %v", saved, err)
 	}
 	info, _ := os.Stat(a.store.Path)

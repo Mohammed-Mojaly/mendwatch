@@ -31,6 +31,8 @@ const MB = 1024 * 1024;
 const DURATION = /^(\d+(\.\d+)?(ns|us|µs|ms|s|m|h))+$/;
 
 const isServiceMetric = (metric: string) => metric.startsWith('service.');
+// Rules for protected services or for every service only notify (pkg/rules).
+const notifyOnlyTarget = (target: string) => target === 'protected' || target === 'all';
 
 function initialValue(def: RuleDefinition | undefined): string {
     if (!def) {
@@ -89,7 +91,7 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
     const serverTarget = targetType === 'server';
     const metrics = schema.metrics.filter((m) => (serverTarget ? !isServiceMetric(m) : isServiceMetric(m)));
     const ops = schema.ops[d.metric] ?? [];
-    const notifyOnly = d.metric === 'server.offline' || targetType === 'protected';
+    const notifyOnly = d.metric === 'server.offline' || notifyOnlyTarget(targetType);
     const repairs = !notifyOnly && (d.action === 'restart' || d.action === 'reload');
     const kinds = (scopes.kind ?? []).map((k) => k.id);
     const scopeOptions = scopes[d.scope_type] ?? [];
@@ -113,7 +115,7 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
     const buildDefinition = (data: Data): RuleDefinition => {
         const tt = data.scope_type === 'service' ? 'service' : data.target_type;
         const repair =
-            !(data.metric === 'server.offline' || tt === 'protected') &&
+            !(data.metric === 'server.offline' || notifyOnlyTarget(tt)) &&
             (data.action === 'restart' || data.action === 'reload');
         return {
             schema: schema.schema_version,
@@ -183,7 +185,7 @@ export default function RuleForm({ rule, scopes, schema }: Props) {
             metric,
             op: nextOps.includes(cur.op) ? cur.op : (nextOps[0] ?? ''),
             value: metric === cur.metric ? cur.value : defaultValue(metric),
-            action: type === 'protected' ? 'notify' : cur.action,
+            action: notifyOnlyTarget(type) ? 'notify' : cur.action,
         };
     };
 

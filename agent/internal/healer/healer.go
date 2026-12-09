@@ -105,7 +105,13 @@ type Healer struct {
 	actions  map[string][]time.Time
 	pids     map[string]int    // main PID of each service in the last observation
 	states   map[string]string // state of each service in the last observation
+
+	restartBase map[string]int         // last NRestarts seen per service
+	restartLog  map[string][]time.Time // when systemd restarted it, last hour
 }
+
+// RestartWindow is the span of MetricServiceRestarts.
+const RestartWindow = time.Hour
 
 type phase int
 
@@ -176,13 +182,14 @@ func (h *Healer) Step(ctx context.Context, obs Observation) {
 	for id, r := range obs.Health {
 		h.pids[id], h.states[id] = r.PID, r.State
 	}
+	restarts := h.countRestarts(now, obs)
 	seen := map[string]bool{}
 	for _, svc := range h.services {
 		subj := rules.Subject{ID: svc.ID, Kind: svc.Kind, Protected: svc.Protected}
 		for _, r := range rules.ForService(h.policy.Rules, subj) {
 			key := r.ID + "|" + svc.ID
 			seen[key] = true
-			holds, observed, known := evalService(r.When, svc.ID, obs)
+			holds, observed, known := evalService(r.When, svc.ID, obs, restarts)
 			h.advance(ctx, now, r, key, svc.ID, holds, observed, known)
 		}
 	}
@@ -646,8 +653,48 @@ func (h *Healer) emitRaw(e *protocol.Event) {
 	}
 }
 
-func evalService(c rules.Condition, id string, obs Observation) (holds bool, observed string, known bool) {
+// countRestarts turns systemd's NRestarts counters into restarts within
+// RestartWindow. The first value seen is a baseline: when those restarts
+// happened is unknown. A counter that went down was reset by a manual start.
+func (h *Healer) countRestarts(now time.Time, obs Observation) map[string]int {
+	if h.restartBase == nil {
+		h.restartBase, h.restartLog = map[string]int{}, map[string][]time.Time{}
+	}
+	out := map[string]int{}
+	for id, r := range obs.Health {
+		if r.Restarts < 0 {
+			continue
+		}
+		if prev, ok := h.restartBase[id]; ok && r.Restarts > prev {
+			for i := 0; i < min(r.Restarts-prev, 100); i++ {
+				h.restartLog[id] = append(h.restartLog[id], now)
+			}
+		}
+		h.restartBase[id] = r.Restarts
+		log := h.restartLog[id]
+		for len(log) > 0 && now.Sub(log[0]) >= RestartWindow {
+			log = log[1:]
+		}
+		h.restartLog[id] = log
+		out[id] = len(log)
+	}
+	for id := range h.restartBase {
+		if _, ok := obs.Health[id]; !ok {
+			delete(h.restartBase, id)
+			delete(h.restartLog, id)
+		}
+	}
+	return out
+}
+
+func evalService(c rules.Condition, id string, obs Observation, restarts map[string]int) (holds bool, observed string, known bool) {
 	switch c.Metric {
+	case rules.MetricServiceRestarts:
+		n, ok := restarts[id]
+		if !ok {
+			return false, "", false
+		}
+		return c.HoldsNum(float64(n)), strconv.Itoa(n), true
 	case rules.MetricServiceStatus:
 		r, ok := obs.Health[id]
 		if !ok || r.State == protocol.StateUnknown || r.State == "" {

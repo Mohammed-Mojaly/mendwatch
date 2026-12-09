@@ -382,6 +382,24 @@ type Policy struct {
 	CustomUnits []string `json:"custom_units,omitempty"`
 }
 
+// DropInvalidRules removes the rules that do not validate and names them. The
+// hub validates every rule it stores, so such a rule comes from a newer hub
+// (a metric or target this agent does not know): the agent keeps the rest of
+// the policy instead of ignoring all of it.
+func (p *Policy) DropInvalidRules() []string {
+	var dropped []string
+	kept := p.Rules[:0]
+	for _, r := range p.Rules {
+		if err := r.Validate(); err != nil {
+			dropped = append(dropped, fmt.Sprintf("%s: %v", r.Name, err))
+			continue
+		}
+		kept = append(kept, r)
+	}
+	p.Rules = kept
+	return dropped
+}
+
 func (p *Policy) Validate() error {
 	if len(p.Rules) > 1000 || len(p.MaintenanceServices) > MaxServices || len(p.AutoHealDisabled) > MaxServices || len(p.CustomUnits) > MaxCustomUnits {
 		return errors.New("policy too large")

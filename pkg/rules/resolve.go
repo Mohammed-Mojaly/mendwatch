@@ -129,6 +129,8 @@ func (t Target) Matches(s Subject) bool {
 		return t.Value == s.Kind
 	case TargetProtected:
 		return s.Protected
+	case TargetAll:
+		return true
 	}
 	return false
 }

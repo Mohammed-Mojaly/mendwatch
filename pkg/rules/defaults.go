@@ -35,6 +35,19 @@ func Unresponsive() []Rule {
 	return out
 }
 
+// CrashLoop returns the default rule that tells about a service systemd keeps
+// restarting: each crash is repaired within seconds, so no other rule sees it.
+func CrashLoop() Rule {
+	return Rule{
+		Schema: SchemaVersion, ID: "default-service-restarting", Name: "Service keeps crashing",
+		Enabled: true, Target: Target{Type: TargetAll},
+		When:     Condition{Metric: MetricServiceRestarts, Op: ">=", Value: Num(3)},
+		Then:     ActionNotify,
+		Cooldown: dur(time.Hour),
+		Severity: SeverityWarning, SkipDuringMaintenance: true,
+	}
+}
+
 // Defaults returns the default rule set. The hub seeds it at install; the agent
 // uses it until it receives a policy. IDs are stable so the two stay comparable.
 func Defaults() []Rule {
@@ -58,6 +71,7 @@ func Defaults() []Rule {
 		})
 	}
 	out = append(out, Unresponsive()...)
+	out = append(out, CrashLoop())
 
 	out = append(out,
 		Rule{

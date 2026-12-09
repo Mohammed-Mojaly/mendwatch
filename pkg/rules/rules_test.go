@@ -166,11 +166,11 @@ func TestForServicePrefersSpecificTarget(t *testing.T) {
 	rs = append(rs, special)
 
 	got := ForService(rs, Subject{ID: "aapanel:nginx", Kind: "nginx"})
-	if len(got) != 2 || got[0].ID != "default-unresponsive-nginx" || got[1].ID != "zz-special" {
+	if len(got) != 3 || got[0].ID != "default-service-restarting" || got[1].ID != "default-unresponsive-nginx" || got[2].ID != "zz-special" {
 		t.Fatalf("service-targeted down rule should replace the kind's down rule only, got %+v", got)
 	}
 	got = ForService(rs, Subject{ID: "generic:sshd", Kind: "ssh", Protected: true})
-	if len(got) != 1 || got[0].ID != "default-protected-down" {
+	if len(got) != 2 || got[0].ID != "default-protected-down" || got[1].ID != "default-service-restarting" {
 		t.Fatalf("protected rule expected, got %+v", got)
 	}
 	if n := len(ForServer(Defaults())); n != 4 {
@@ -190,5 +190,20 @@ func TestEmptyNumbersAreRefused(t *testing.T) {
 				t.Errorf("accepted %s as %+v", in, r)
 			}
 		}
+	}
+}
+
+// Rules for every service only notify; the crash rule reaches custom units too.
+func TestAllServicesTarget(t *testing.T) {
+	r := CrashLoop()
+	if err := r.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if !r.Target.Matches(Subject{ID: "generic:myapp", Kind: "custom"}) {
+		t.Fatal("the crash rule must watch custom units")
+	}
+	r.Then, r.ActionKind, r.MaxAttempts = ActionRestart, "nginx", 1
+	if r.Validate() == nil {
+		t.Fatal("a rule for all services must not repair")
 	}
 }

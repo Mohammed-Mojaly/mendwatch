@@ -354,7 +354,14 @@ func (c *Client) handle(env protocol.Envelope) {
 	switch env.Type {
 	case protocol.TypePolicy:
 		var p protocol.Policy
-		if err := protocol.Unpack(env, &p); err != nil {
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			c.Log.Warn("ignoring invalid policy", "err", err)
+			return
+		}
+		for _, d := range p.DropInvalidRules() {
+			c.Log.Warn("ignoring a rule this agent does not understand (update the agent)", "rule", d)
+		}
+		if err := p.Validate(); err != nil {
 			c.Log.Warn("ignoring invalid policy", "err", err)
 			return
 		}

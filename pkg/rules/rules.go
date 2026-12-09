@@ -21,6 +21,7 @@ const (
 	TargetKind      = "kind"
 	TargetServer    = "server"
 	TargetProtected = "protected" // every service the detector marked protected
+	TargetAll       = "all"       // every service; such rules only notify
 )
 
 // Metrics.
@@ -28,12 +29,16 @@ const (
 	MetricServiceStatus = "service.status"
 	MetricServiceCPU    = "service.cpu_percent"
 	MetricServiceMemory = "service.memory_bytes"
-	MetricServerCPU     = "server.cpu_percent"
-	MetricServerMemory  = "server.memory_percent"
-	MetricServerSwap    = "server.swap_percent"
-	MetricServerLoad1   = "server.load1"
-	MetricServerDisk    = "server.disk_percent"
-	MetricServerOffline = "server.offline"
+	// MetricServiceRestarts counts the restarts systemd made on its own
+	// (Restart=) in the last hour: a service that keeps crashing and coming
+	// back never looks down.
+	MetricServiceRestarts = "service.restarts_1h"
+	MetricServerCPU       = "server.cpu_percent"
+	MetricServerMemory    = "server.memory_percent"
+	MetricServerSwap      = "server.swap_percent"
+	MetricServerLoad1     = "server.load1"
+	MetricServerDisk      = "server.disk_percent"
+	MetricServerOffline   = "server.offline"
 )
 
 // Status values for MetricServiceStatus.
@@ -157,6 +162,9 @@ func (r *Rule) Validate() error {
 		if r.Target.Type == TargetProtected {
 			return errors.New("protected services can only notify")
 		}
+		if r.Target.Type == TargetAll {
+			return errors.New("rules for all services can only notify")
+		}
 		if r.MaxAttempts < 1 || r.MaxAttempts > MaxAttemptsLimit {
 			return fmt.Errorf("max_attempts must be between 1 and %d", MaxAttemptsLimit)
 		}
@@ -214,7 +222,7 @@ func (t Target) validate() error {
 		if t.Value == "" || len(t.Value) > 200 {
 			return fmt.Errorf("target %s needs a value", t.Type)
 		}
-	case TargetServer, TargetProtected:
+	case TargetServer, TargetProtected, TargetAll:
 	default:
 		return fmt.Errorf("unknown target type %q", t.Type)
 	}
@@ -222,20 +230,21 @@ func (t Target) validate() error {
 }
 
 var metricOps = map[string][]string{
-	MetricServiceStatus: {"==", "!="},
-	MetricServiceCPU:    {">", ">=", "<", "<="},
-	MetricServiceMemory: {">", ">=", "<", "<="},
-	MetricServerCPU:     {">", ">=", "<", "<="},
-	MetricServerMemory:  {">", ">=", "<", "<="},
-	MetricServerSwap:    {">", ">=", "<", "<="},
-	MetricServerLoad1:   {">", ">=", "<", "<="},
-	MetricServerDisk:    {">", ">=", "<", "<="},
-	MetricServerOffline: {"=="},
+	MetricServiceStatus:   {"==", "!="},
+	MetricServiceCPU:      {">", ">=", "<", "<="},
+	MetricServiceMemory:   {">", ">=", "<", "<="},
+	MetricServiceRestarts: {">", ">=", "<", "<="},
+	MetricServerCPU:       {">", ">=", "<", "<="},
+	MetricServerMemory:    {">", ">=", "<", "<="},
+	MetricServerSwap:      {">", ">=", "<", "<="},
+	MetricServerLoad1:     {">", ">=", "<", "<="},
+	MetricServerDisk:      {">", ">=", "<", "<="},
+	MetricServerOffline:   {"=="},
 }
 
 // Metrics lists every metric a rule may use.
 func Metrics() []string {
-	return []string{MetricServiceStatus, MetricServiceCPU, MetricServiceMemory, MetricServerCPU,
+	return []string{MetricServiceStatus, MetricServiceCPU, MetricServiceMemory, MetricServiceRestarts, MetricServerCPU,
 		MetricServerMemory, MetricServerSwap, MetricServerLoad1, MetricServerDisk, MetricServerOffline}
 }
 

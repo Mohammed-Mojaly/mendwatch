@@ -43,6 +43,9 @@ type Result struct {
 	Reason string        `json:"reason,omitempty"`
 	PID    int           `json:"pid,omitempty"`
 	Probes []ProbeResult `json:"probes,omitempty"`
+	// Restarts is systemd's NRestarts: restarts it made on its own since the
+	// unit was last started by hand. -1 when unknown (no unit, systemd < 235).
+	Restarts int `json:"restarts"`
 }
 
 // Checker runs health checks. It never changes the system.
@@ -111,7 +114,7 @@ func (c *Checker) log() *slog.Logger {
 }
 
 func (c *Checker) process(ctx context.Context, s detector.Service, units map[string]map[string]string, procs func() map[int]procfs.Proc) Result {
-	r := Result{ID: s.ID, State: protocol.StateUnknown}
+	r := Result{ID: s.ID, State: protocol.StateUnknown, Restarts: -1}
 	fsys := c.fs()
 
 	if s.PidFile != "" {
@@ -146,6 +149,9 @@ func (c *Checker) process(ctx context.Context, s detector.Service, units map[str
 	if s.Unit != "" {
 		if p, ok := units[s.Unit]; ok {
 			r = unitResult(r, p)
+			if n, err := strconv.Atoi(p["NRestarts"]); err == nil && n >= 0 {
+				r.Restarts = n
+			}
 			// A unit made from a SysV init script stays "active (exited)"
 			// after its daemons die; a oneshot unit without one is left alone.
 			if r.State == protocol.StateRunning && p["SubState"] == "exited" && s.InitScript != "" {
@@ -233,7 +239,7 @@ func unitResult(r Result, p map[string]string) Result {
 // unitStates reads the state of every unit in one systemctl call. --value is
 // avoided because systemd before 230 (CentOS 7) does not have it.
 func (c *Checker) unitStates(ctx context.Context, svcs []detector.Service) map[string]map[string]string {
-	argv := []string{"systemctl", "show", "--no-pager", "-p", "Id", "-p", "LoadState", "-p", "ActiveState", "-p", "SubState", "-p", "MainPID", "--"}
+	argv := []string{"systemctl", "show", "--no-pager", "-p", "Id", "-p", "LoadState", "-p", "ActiveState", "-p", "SubState", "-p", "MainPID", "-p", "NRestarts", "--"}
 	n := len(argv)
 	for _, s := range svcs {
 		if s.Unit != "" {

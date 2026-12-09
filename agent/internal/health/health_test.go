@@ -22,6 +22,7 @@ LoadState=loaded
 ActiveState=active
 SubState=running
 MainPID=100
+NRestarts=4
 
 Id=mysql.service
 LoadState=loaded
@@ -144,13 +145,20 @@ func TestCheck(t *testing.T) {
 			t.Errorf("%s: got %s pid %d (%s), want %s pid %d", id, r.State, r.PID, r.Reason, w.state, w.pid)
 		}
 	}
+	restarts := map[int]int{}
+	for _, r := range got {
+		restarts[r.Restarts]++
+	}
+	if restarts[4] == 0 || restarts[-1] == 0 {
+		t.Errorf("NRestarts not read, or unknown not -1: %v", restarts)
+	}
 	if dialed["unix /never/dialed.sock"] != 0 {
 		t.Error("a stopped service must not be probed")
 	}
 	if r := got["u:nginx-deg"]; len(r.Probes) != 2 || r.Probes[1].OK || r.Probes[1].Error == "" {
 		t.Errorf("probe results %+v", r.Probes)
 	}
-	if n := f.Count("systemctl", "show", "--no-pager", "-p", "Id", "-p", "LoadState", "-p", "ActiveState", "-p", "SubState", "-p", "MainPID", "--",
+	if n := f.Count("systemctl", "show", "--no-pager", "-p", "Id", "-p", "LoadState", "-p", "ActiveState", "-p", "SubState", "-p", "MainPID", "-p", "NRestarts", "--",
 		"nginx.service", "nginx.service", "nginx.service", "mysql.service", "redis-server.service", "pg.service", "gone.service"); n != 1 {
 		t.Errorf("expected one batched systemctl show, calls: %v", f.Calls())
 	}
