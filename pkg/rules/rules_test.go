@@ -170,8 +170,8 @@ func TestForServicePrefersSpecificTarget(t *testing.T) {
 		t.Fatalf("service-targeted down rule should replace the kind's down rule only, got %+v", got)
 	}
 	got = ForService(rs, Subject{ID: "generic:sshd", Kind: "ssh", Protected: true})
-	if len(got) != 2 || got[0].ID != "default-protected-down" || got[1].ID != "default-service-restarting" {
-		t.Fatalf("protected rule expected, got %+v", got)
+	if len(got) != 3 || got[0].ID != "default-protected-down" || got[1].ID != "default-protected-unresponsive" || got[2].ID != "default-service-restarting" {
+		t.Fatalf("protected rules expected, got %+v", got)
 	}
 	if n := len(ForServer(Defaults())); n != 4 {
 		t.Fatalf("expected 4 agent-side server rules, got %d", n)

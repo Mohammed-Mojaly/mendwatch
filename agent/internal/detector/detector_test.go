@@ -118,4 +118,29 @@ func TestDiscoverProbesSkipsChildrenInAnotherCgroup(t *testing.T) {
 	}
 }
 
+// Published container ports are held by docker-proxy, a child of dockerd in
+// docker.service's cgroup; they come and go with containers and say nothing
+// about the daemon.
+func TestDiscoverProbesSkipsDockerProxy(t *testing.T) {
+	fx := procfs.Fixture{Root: t.TempDir()}
+	for _, err := range []error{
+		fx.WriteFile("/proc/net/tcp", tcp4),
+		fx.WriteFile("/proc/net/unix", "Num       RefCount Protocol Flags    Type St Inode Path\n0000000000000000: 00000002 00000000 00010000 0001 01 2002 /run/docker.sock\n"),
+		fx.AddProc(1, 0, "systemd", 0, 0, ""),
+		fx.AddProc(100, 1, "dockerd", 0, 0, "", 2002),
+		fx.WriteFile("/proc/100/cgroup", "0::/system.slice/docker.service\n"),
+		fx.AddProc(101, 100, "docker-proxy", 0, 0, "", 1001),
+		fx.WriteFile("/proc/101/cgroup", "0::/system.slice/docker.service\n"),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	svcs := []Service{{ID: "generic:docker", Kind: "docker", MainPID: 100}}
+	DiscoverProbes(Env{Root: fx.Root, Runner: runner.NewFake()}, svcs)
+	if p := svcs[0].Probes; len(p) != 1 || p[0] != (Probe{Type: "unix", Address: "/run/docker.sock"}) {
+		t.Fatalf("docker probes %v", p)
+	}
+}
+
 var _ PanelData = stub{}

@@ -115,6 +115,8 @@ func TestQuestionsOnlyGoToTheProtocolsPort(t *testing.T) {
 		{"nginx", tcp("127.0.0.1:443"), true},
 		{"openlitespeed", tcp("127.0.0.1:80"), true},
 		{"apache", detector.Probe{Type: "unix", Address: "/run/apache.sock"}, false},
+		{"docker", detector.Probe{Type: "unix", Address: "/run/docker.sock"}, true},
+		{"docker", detector.Probe{Type: "unix", Address: "/var/run/docker/metrics.sock"}, false},
 	} {
 		if _, ask := question(tc.kind, tc.p); ask != tc.ask {
 			t.Errorf("%s %s: ask %v", tc.kind, tc.p.Address, ask)

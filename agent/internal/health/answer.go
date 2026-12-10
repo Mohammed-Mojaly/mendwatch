@@ -30,6 +30,10 @@ var webKinds = map[string]bool{detector.KindNginx: true, detector.KindApache: tr
 // log, so while a web server answers it is asked at most once per HTTPEvery;
 // once it falls silent it is asked on every check until it answers again.
 
+// Docker is asked "GET /_ping" on its API socket only: the daemon answers it
+// itself, and a frozen daemon leaves every docker command hanging while the
+// socket still accepts connections.
+
 // errNoAnswer is a probe that connected but heard nothing back.
 var errNoAnswer = errors.New("connected, but no answer")
 
@@ -51,6 +55,8 @@ func question(kind string, p detector.Probe) (string, bool) {
 		return "version\r\n", port(p) == "11211"
 	case "php-fpm":
 		return fcgiGetValues, true
+	case detector.KindDocker:
+		return "GET /_ping HTTP/1.0\r\nUser-Agent: " + brand.Name + "-probe\r\n\r\n", p.Type == "unix" && path.Base(p.Address) == "docker.sock"
 	}
 	if webKinds[kind] {
 		return httpOptions, p.Type == "tcp"

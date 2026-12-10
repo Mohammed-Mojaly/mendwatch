@@ -235,8 +235,13 @@ func DiscoverProbes(env Env, svcs []Service) {
 		// Children moved to another cgroup are not the service: sshd's
 		// per-login sessions live in the user's session scope and listen on
 		// forwarded ports that vanish when the login ends.
+		// docker-proxy children hold published container ports: they come
+		// and go with containers and say nothing about the daemon.
 		group := fs.Cgroup(pid)
 		for _, p := range procfs.Tree(procs, pid) {
+			if p != pid && procs[p].Comm == "docker-proxy" {
+				continue
+			}
 			if p != pid && group != "" {
 				if g := fs.Cgroup(p); g != "" && g != group {
 					continue

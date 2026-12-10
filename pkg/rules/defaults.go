@@ -48,6 +48,19 @@ func CrashLoop() Rule {
 	}
 }
 
+// ProtectedUnresponsive returns the default rule that tells about a protected
+// service (sshd, the panel, Docker) that runs but no longer answers. The agent
+// never restarts these, so nothing else would report a frozen one.
+func ProtectedUnresponsive() Rule {
+	return Rule{
+		Schema: SchemaVersion, ID: "default-protected-unresponsive", Name: "Protected service unresponsive",
+		Enabled: true, Target: Target{Type: TargetProtected},
+		When: Condition{Metric: MetricServiceStatus, Op: "==", Value: Str(StatusDegraded)},
+		For:  dur(2 * time.Minute), Then: ActionNotify, Cooldown: dur(30 * time.Minute),
+		Severity: SeverityCritical, SkipDuringMaintenance: true,
+	}
+}
+
 // Defaults returns the default rule set. The hub seeds it at install; the agent
 // uses it until it receives a policy. IDs are stable so the two stay comparable.
 func Defaults() []Rule {
@@ -81,6 +94,7 @@ func Defaults() []Rule {
 			For:  dur(30 * time.Second), Then: ActionNotify, Cooldown: dur(30 * time.Minute),
 			Severity: SeverityCritical, SkipDuringMaintenance: true,
 		},
+		ProtectedUnresponsive(),
 		Rule{
 			Schema: SchemaVersion, ID: "default-server-offline", Name: "Server offline",
 			Enabled: true, Target: Target{Type: TargetServer},
