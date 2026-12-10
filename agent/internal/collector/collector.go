@@ -322,7 +322,10 @@ func (c *Collector) diskstats() map[string]ioCounters {
 	return out
 }
 
-// netdev returns bytes received and sent per interface, skipping loopback and container veths.
+// netdev returns bytes received and sent per interface, skipping loopback,
+// container veths and Docker's bridges: their traffic is container traffic,
+// counted again on the host's own interface, and Coolify or Dokploy add a
+// bridge per network.
 func (c *Collector) netdev() map[string]ioCounters {
 	out := map[string]ioCounters{}
 	b, err := c.FS.ReadFile("/proc/net/dev")
@@ -336,7 +339,7 @@ func (c *Collector) netdev() map[string]ioCounters {
 			continue
 		}
 		name = strings.TrimSpace(name)
-		if name == "lo" || strings.HasPrefix(name, "veth") {
+		if name == "lo" || strings.HasPrefix(name, "veth") || dockerBridge(name) {
 			continue
 		}
 		f := strings.Fields(rest)
@@ -348,6 +351,24 @@ func (c *Collector) netdev() map[string]ioCounters {
 		out[name] = ioCounters{a: rx, b: tx}
 	}
 	return out
+}
+
+// dockerBridge reports Docker's own bridges: docker0, docker_gwbridge (swarm)
+// and br-<network id prefix>.
+func dockerBridge(name string) bool {
+	if name == "docker0" || name == "docker_gwbridge" {
+		return true
+	}
+	id, ok := strings.CutPrefix(name, "br-")
+	if !ok || len(id) != 12 {
+		return false
+	}
+	for _, r := range id {
+		if !strings.ContainsRune("0123456789abcdef", r) {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *Collector) services(svcs []ServiceProc, first bool, dt float64) []protocol.ServiceSample {

@@ -40,7 +40,7 @@ func TestSample(t *testing.T) {
 		"/proc/uptime":    "12345.67 999.00\n",
 		"/proc/mounts":    mounts,
 		"/proc/diskstats": "   8       2 sda2 10 0 1000 0 20 0 2000 0 0 0 0\n 253       0 dm-0 1 0 100 0 2 0 200 0 0 0 0\n",
-		"/proc/net/dev":   "Inter-|   Receive\n face |bytes\n    lo: 999 1 0 0 0 0 0 0 999 1 0 0 0 0 0 0\n  eth0: 1000 10 0 0 0 0 0 0 2000 20 0 0 0 0 0 0\nveth12: 5 1 0 0 0 0 0 0 5 1 0 0 0 0 0 0\n",
+		"/proc/net/dev":   "Inter-|   Receive\n face |bytes\n    lo: 999 1 0 0 0 0 0 0 999 1 0 0 0 0 0 0\n  eth0: 1000 10 0 0 0 0 0 0 2000 20 0 0 0 0 0 0\nveth12: 5 1 0 0 0 0 0 0 5 1 0 0 0 0 0 0\ndocker0: 5 1 0 0 0 0 0 0 5 1 0 0 0 0 0 0\nbr-76eedd691a29: 5 1 0 0 0 0 0 0 5 1 0 0 0 0 0 0\ndocker_gwbridge: 5 1 0 0 0 0 0 0 5 1 0 0 0 0 0 0\n   br0: 7 1 0 0 0 0 0 0 7 1 0 0 0 0 0 0\n",
 	})
 	if err := os.MkdirAll(filepath.Join(fx.Root, "dev/mapper"), 0o755); err != nil {
 		t.Fatal(err)
@@ -97,7 +97,9 @@ func TestSample(t *testing.T) {
 	if s.Disks[2].Mount != "/srv/my data" {
 		t.Errorf("escaped mount %+v", s.Disks[2])
 	}
-	if len(s.Net) != 1 || s.Net[0].Iface != "eth0" {
+	// Docker's bridges carry container traffic that eth0 counts again; a
+	// host bridge such as br0 is kept.
+	if len(s.Net) != 2 || s.Net[0].Iface != "br0" || s.Net[1].Iface != "eth0" {
 		t.Errorf("net %+v", s.Net)
 	}
 	if len(s.Services) != 2 || s.Services[0].MemoryBytes != 30*4096 || s.Services[0].CPUPercent != 0 || s.Services[1].MemoryBytes != 0 {
