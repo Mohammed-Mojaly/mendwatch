@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"net"
 	"strings"
 	"sync"
 	"testing"
@@ -226,5 +227,46 @@ func TestServiceThatStartsAsksForAnEarlyRescan(t *testing.T) {
 	}
 	if a.cycle(ctx, time.Now(), false) {
 		t.Fatal("a service that stayed up asked for a rescan again")
+	}
+}
+
+// A port the service closed on purpose (a vhost removed, swarm left) fails
+// its probe until the next scan. Probes are rediscovered soon after a service
+// turns degraded, before an unresponsive rule acts on a stale list; a frozen
+// service still holds its sockets and stays degraded.
+func TestServiceThatTurnsDegradedAsksForAnEarlyRescan(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	fx := procfs.Fixture{Root: t.TempDir()}
+	if err := fx.AddProc(100, 1, "dockerd", 0, 0, "/usr/bin/dockerd"); err != nil {
+		t.Fatal(err)
+	}
+	run := runner.NewFake()
+	run.Handler = func(args []string) (runner.Result, bool) {
+		return runner.Result{Output: "Id=docker.service\nLoadState=loaded\nActiveState=active\nSubState=running\nMainPID=100\n"}, true
+	}
+	a := &Agent{
+		Root:      fx.Root,
+		Runner:    run,
+		Healer:    healer.New(clock.Real{}, run, &events{}, nil, protocol.Policy{}),
+		Checker:   &health.Checker{Root: fx.Root, Runner: run},
+		Collector: collector.New(fx.Root),
+		services: []detector.Service{{ID: "generic:docker", Kind: "docker", Detector: "generic", Unit: "docker.service",
+			Probes: []detector.Probe{{Type: "tcp", Address: addr}}}},
+	}
+	a.setup()
+	ctx := context.Background()
+	if a.cycle(ctx, time.Now(), false) {
+		t.Fatal("first look at a running service asked for a rescan")
+	}
+	ln.Close()
+	if !a.cycle(ctx, time.Now(), false) {
+		t.Fatalf("a service that turned degraded did not ask for a rescan (state %s)", a.states["generic:docker"])
+	}
+	if a.cycle(ctx, time.Now(), false) {
+		t.Fatal("a service that stayed degraded asked for a rescan again")
 	}
 }

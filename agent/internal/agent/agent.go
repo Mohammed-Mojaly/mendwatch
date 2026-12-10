@@ -52,7 +52,8 @@ type Agent struct {
 	CheckInterval  time.Duration
 	SampleInterval time.Duration
 	RescanInterval time.Duration
-	// QuickRescan follows a service coming up: its sockets exist only now.
+	// QuickRescan follows a service coming up (its sockets exist only now) or
+	// turning degraded (its probes may be stale).
 	QuickRescan time.Duration
 
 	mu        sync.Mutex
@@ -204,9 +205,11 @@ func (a *Agent) Run(ctx context.Context) error {
 }
 
 // cycle checks every service, optionally samples metrics, and runs the healer.
-// It reports whether a service it had seen down came up: its probes are
-// worth rediscovering soon.
-func (a *Agent) cycle(ctx context.Context, now time.Time, sample bool) (started bool) {
+// It reports whether a service's probes are worth rediscovering soon: one it
+// had seen down came up (its sockets exist only now), or one turned degraded
+// (it may have closed a port on purpose: a vhost removed, swarm left; a frozen
+// service still holds its sockets and stays degraded).
+func (a *Agent) cycle(ctx context.Context, now time.Time, sample bool) (rescan bool) {
 	a.mu.Lock()
 	svcs := slices.Clone(a.services)
 	a.mu.Unlock()
@@ -224,8 +227,8 @@ func (a *Agent) cycle(ctx context.Context, now time.Time, sample bool) (started 
 			continue
 		}
 		a.states[s.ID] = r.State
-		if seen && r.State == protocol.StateRunning {
-			started = true
+		if seen && (r.State == protocol.StateRunning || r.State == protocol.StateDegraded) {
+			rescan = true
 		}
 		if seen {
 			a.Log.Info("service state changed", "service", s.ID, "from", prev, "to", r.State, "reason", r.Reason)
@@ -253,7 +256,7 @@ func (a *Agent) cycle(ctx context.Context, now time.Time, sample bool) (started 
 	}
 
 	a.Healer.Step(ctx, healer.Observation{Health: results, Services: a.lastSvc, Server: a.lastSrv})
-	return started
+	return rescan
 }
 
 func (a *Agent) rescan(ctx context.Context) {
