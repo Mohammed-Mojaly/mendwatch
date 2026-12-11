@@ -25,6 +25,7 @@ import (
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/config"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector/aapanel"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector/containers"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector/generic"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/healer"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/health"
@@ -96,7 +97,7 @@ func newLogger(debug bool) *slog.Logger {
 }
 
 func detectors() []detector.Detector {
-	return []detector.Detector{aapanel.New(), generic.New()}
+	return []detector.Detector{aapanel.New(), generic.New(), containers.New()}
 }
 
 // readOnly is the runner for commands that must never change the system.

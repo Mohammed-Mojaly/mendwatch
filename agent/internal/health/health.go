@@ -46,6 +46,9 @@ type Result struct {
 	// Restarts is systemd's NRestarts: restarts it made on its own since the
 	// unit was last started by hand. -1 when unknown (no unit, systemd < 235).
 	Restarts int `json:"restarts"`
+	// Gone marks a container or swarm service removed, stopped by hand or
+	// finished since the last scan: worth rescanning soon.
+	Gone bool `json:"-"`
 }
 
 // Checker runs health checks. It never changes the system.
@@ -78,6 +81,13 @@ func (c *Checker) Check(ctx context.Context, svcs []detector.Service) map[string
 		return procs
 	}
 
+	var dockerOnce sync.Once
+	var dock *dockerState
+	loadDocker := func() *dockerState {
+		dockerOnce.Do(func() { dock = c.newDockerState(ctx) })
+		return dock
+	}
+
 	out := make(map[string]Result, len(svcs))
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -91,7 +101,15 @@ func (c *Checker) Check(ctx context.Context, svcs []detector.Service) map[string
 		sem <- struct{}{}
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			r := c.process(ctx, s, units, loadProcs)
+			var r Result
+			switch {
+			case s.Container != "":
+				r = loadDocker().container(ctx, s)
+			case s.Swarm != "":
+				r = loadDocker().swarmService(s)
+			default:
+				r = c.process(ctx, s, units, loadProcs)
+			}
 			if r.State == protocol.StateRunning && len(s.Probes) > 0 {
 				c.probe(ctx, s, &r)
 			}

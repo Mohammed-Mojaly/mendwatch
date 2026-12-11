@@ -11,6 +11,7 @@ import (
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/clock"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/collector"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/detector"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/docker"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/healer"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/health"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/procfs"
@@ -268,5 +269,34 @@ func TestServiceThatTurnsDegradedAsksForAnEarlyRescan(t *testing.T) {
 	}
 	if a.cycle(ctx, time.Now(), false) {
 		t.Fatal("a service that stayed degraded asked for a rescan again")
+	}
+}
+
+// A deploy replaces a container: the old one is removed, and the new one is
+// found by a scan brought forward rather than up to 5 minutes later.
+func TestRemovedContainerAsksForAnEarlyRescan(t *testing.T) {
+	root := t.TempDir()
+	f := docker.NewFake(t, root)
+	f.Put(docker.NewContainer("c1", "app", "running", "always"), false)
+	run := runner.NewFake()
+	a := &Agent{
+		Root:      root,
+		Runner:    run,
+		Healer:    healer.New(clock.Real{}, run, &events{}, nil, protocol.Policy{}),
+		Checker:   &health.Checker{Root: root, Runner: run},
+		Collector: collector.New(root),
+		services:  []detector.Service{{ID: "docker:app", Kind: "container", Detector: "docker", Container: "c1", Protected: true}},
+	}
+	a.setup()
+	ctx := context.Background()
+	if a.cycle(ctx, time.Now(), false) {
+		t.Fatal("first look at a running container asked for a rescan")
+	}
+	f.Remove("c1")
+	if !a.cycle(ctx, time.Now(), false) {
+		t.Fatalf("a removed container did not ask for a rescan (state %s)", a.states["docker:app"])
+	}
+	if a.cycle(ctx, time.Now(), false) {
+		t.Fatal("a container still gone asked for a rescan again")
 	}
 }

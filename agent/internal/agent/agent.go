@@ -208,7 +208,8 @@ func (a *Agent) Run(ctx context.Context) error {
 // It reports whether a service's probes are worth rediscovering soon: one it
 // had seen down came up (its sockets exist only now), or one turned degraded
 // (it may have closed a port on purpose: a vhost removed, swarm left; a frozen
-// service still holds its sockets and stays degraded).
+// service still holds its sockets and stays degraded), or a container was
+// removed, stopped by hand or finished (a deploy may have replaced it).
 func (a *Agent) cycle(ctx context.Context, now time.Time, sample bool) (rescan bool) {
 	a.mu.Lock()
 	svcs := slices.Clone(a.services)
@@ -227,7 +228,7 @@ func (a *Agent) cycle(ctx context.Context, now time.Time, sample bool) (rescan b
 			continue
 		}
 		a.states[s.ID] = r.State
-		if seen && (r.State == protocol.StateRunning || r.State == protocol.StateDegraded) {
+		if seen && (r.State == protocol.StateRunning || r.State == protocol.StateDegraded || r.Gone) {
 			rescan = true
 		}
 		if seen {

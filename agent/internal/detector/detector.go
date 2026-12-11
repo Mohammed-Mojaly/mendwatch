@@ -27,6 +27,8 @@ const (
 	KindMemcached  = "memcached"
 	KindMongoDB    = "mongod"
 	KindDocker     = "docker"
+	KindContainer  = "container"
+	KindSwarm      = "swarm-service"
 	KindSupervisor = "supervisor"
 	KindCron       = "cron"
 	KindSSH        = "ssh"
@@ -90,6 +92,10 @@ type Service struct {
 	RestartCmd []string `json:"restart_cmd"`
 	ReloadCmd  []string `json:"reload_cmd,omitempty"`
 	Protected  bool     `json:"protected"`
+	// Container is the Docker container ID of a watched container; Swarm the
+	// ID of a watched swarm service. Both are only ever read.
+	Container string `json:"container,omitempty"`
+	Swarm     string `json:"swarm,omitempty"`
 
 	// MainPID is the PID seen at detection time; health checks look it up again.
 	MainPID int `json:"-"`
