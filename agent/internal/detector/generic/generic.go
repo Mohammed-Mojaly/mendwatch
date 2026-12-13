@@ -46,7 +46,8 @@ var aliases = []alias{
 	{regexp.MustCompile(`^(lshttpd|lsws|openlitespeed)$`), detector.KindOLS},
 	{regexp.MustCompile(`^(mysql|mysqld|mariadb)$`), detector.KindMySQL},
 	{regexp.MustCompile(`^postgresql([@-].+)?$`), detector.KindPostgreSQL},
-	{regexp.MustCompile(`^(redis|redis-server)$`), detector.KindRedis},
+	// Valkey (RHEL 10, Fedora) is a Redis fork with the same protocol.
+	{regexp.MustCompile(`^(redis|redis-server|valkey|valkey-server)$`), detector.KindRedis},
 	{regexp.MustCompile(`^php.*-fpm$`), detector.KindPHPFPM},
 	{regexp.MustCompile(`^memcached$`), detector.KindMemcached},
 	{regexp.MustCompile(`^(mongod|mongodb)$`), detector.KindMongoDB},

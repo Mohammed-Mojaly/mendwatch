@@ -146,6 +146,32 @@ func TestCentOS7(t *testing.T) {
 	}
 }
 
+// CentOS Stream 10 (captured 2026-12-13) ships Valkey instead of Redis: the
+// same protocol under another name.
+func TestCentOSStream10(t *testing.T) {
+	env, _ := fixtureEnv(t, "centosstream10")
+	svcs, err := New().Services(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"generic:crond", "generic:mariadb", "generic:mendwatch-agent", "generic:nginx",
+		"generic:php-fpm", "generic:sshd", "generic:valkey"}
+	if got := ids(svcs); !slices.Equal(got, want) {
+		t.Fatalf("ids:\n got %v\nwant %v", got, want)
+	}
+	by := detector.ByID(svcs)
+	if v := by["generic:valkey"]; v.Kind != detector.KindRedis || v.Protected {
+		t.Errorf("valkey %+v", v)
+	}
+	// The unit starts plain /usr/sbin/nginx, so the test uses nginx's default config.
+	if n := by["generic:nginx"]; !slices.Equal(n.TestCmd, []string{"/usr/sbin/nginx", "-t"}) {
+		t.Errorf("nginx test %v", n.TestCmd)
+	}
+	if p := by["generic:php-fpm"]; !slices.Equal(p.TestCmd, []string{"/usr/sbin/php-fpm", "-t"}) {
+		t.Errorf("php-fpm test %v", p.TestCmd)
+	}
+}
+
 // The nginx.org package (HestiaCP installs it) starts nginx with
 // "-c ${CONFFILE}" and sets CONFFILE in Environment= or /etc/default/nginx.
 // Copied literally, the test checked a file named "${CONFFILE}", failed, and

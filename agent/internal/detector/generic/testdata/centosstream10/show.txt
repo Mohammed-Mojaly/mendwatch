@@ -1,0 +1,59 @@
+MainPID=908
+ExecStart={ path=/usr/sbin/crond ; argv[]=/usr/sbin/crond -n $CRONDARGS ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Environment=
+EnvironmentFiles=/etc/sysconfig/crond (ignore_errors=no)
+Id=crond.service
+LoadState=loaded
+SourcePath=
+CanReload=yes
+
+MainPID=2133
+ExecStart={ path=/bin/sh ; argv[]=/bin/sh -c set -f; [ ! -e /usr/bin/galera_recovery ] && VAR= ||   VAR=`/usr/bin/galera_recovery`; [ $? -eq 0 ] || exit 1;   exec /usr/libexec/mariadbd --basedir=/usr $MYSQLD_OPTS $_WSREP_NEW_CLUSTER $VAR ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Environment=
+EnvironmentFiles=/run/mariadb-wsrep-new-cluster (ignore_errors=yes)
+Id=mariadb.service
+LoadState=loaded
+SourcePath=
+CanReload=no
+
+MainPID=2428
+ExecStart={ path=/usr/local/bin/mendwatch-agent ; argv[]=/usr/local/bin/mendwatch-agent run --config /etc/mendwatch/agent.yaml ; ignore_errors=no ; start_time=[Sun 2026-12-13 20:36:08 UTC] ; stop_time=[n/a] ; pid=2428 ; code=(null) ; status=0/0 }
+Environment=
+Id=mendwatch-agent.service
+LoadState=loaded
+SourcePath=
+CanReload=no
+
+MainPID=2023
+ExecStart={ path=/usr/sbin/nginx ; argv[]=/usr/sbin/nginx ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Environment=
+Id=nginx.service
+LoadState=loaded
+SourcePath=
+CanReload=yes
+
+MainPID=1990
+ExecStart={ path=/usr/sbin/php-fpm ; argv[]=/usr/sbin/php-fpm --nodaemonize ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Environment=
+Id=php-fpm.service
+LoadState=loaded
+SourcePath=
+CanReload=yes
+
+MainPID=932
+ExecStart={ path=/usr/sbin/sshd ; argv[]=/usr/sbin/sshd -D $OPTIONS ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Environment=
+EnvironmentFiles=/etc/sysconfig/sshd (ignore_errors=yes)
+Id=sshd.service
+LoadState=loaded
+SourcePath=
+CanReload=yes
+
+MainPID=1996
+ExecStart={ path=/usr/bin/valkey-server ; argv[]=/usr/bin/valkey-server /etc/valkey/valkey.conf --daemonize no --supervised systemd $OPTIONS ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }
+Environment=OPTIONS=
+EnvironmentFiles=/etc/sysconfig/valkey (ignore_errors=yes)
+Id=valkey.service
+LoadState=loaded
+SourcePath=
+CanReload=no
