@@ -1,11 +1,11 @@
-# Mendwatch hub with PostgreSQL.
+# Mendwatch hub with PostgreSQL. See README.md, "Quick start".
 #
-#   cp deploy/hub.env.example deploy/hub.env   # then fill in APP_KEY, APP_URL, passwords
-#   docker compose -f deploy/docker-compose.yml up -d
-#   # optional automatic HTTPS with Caddy:
-#   docker compose -f deploy/docker-compose.yml --profile tls up -d
+#   docker compose -f deploy/docker-compose.yml pull     # the published image
+#   docker compose -f deploy/docker-compose.yml build    # or build it from this checkout
+#   docker compose -f deploy/docker-compose.yml --profile cloudflare up -d   # HTTPS through a Cloudflare Tunnel
+#   docker compose -f deploy/docker-compose.yml --profile tls up -d          # or HTTPS with Caddy
 #
-# The hub listens on 127.0.0.1:8000 only. Put it behind the Caddy service below
+# The hub listens on 127.0.0.1:8000 only. Put it behind one of the two profiles
 # or your own reverse proxy with TLS: agents refuse plain http.
 
 name: mendwatch
@@ -30,7 +30,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/hub/Dockerfile
-    image: mendwatch-hub:local
+    image: ghcr.io/mohammed-mojaly/mendwatch/hub:${MENDWATCH_VERSION:-latest}
     restart: unless-stopped
     command: ["server"]
     env_file: hub.env
@@ -45,7 +45,7 @@ services:
         condition: service_healthy
 
   worker:
-    image: mendwatch-hub:local
+    image: ghcr.io/mohammed-mojaly/mendwatch/hub:${MENDWATCH_VERSION:-latest}
     restart: unless-stopped
     command: ["worker"]
     healthcheck:
@@ -59,12 +59,22 @@ services:
       hub:
         condition: service_started
 
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["cloudflare"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - hub
+
   caddy:
     image: caddy:2-alpine
     profiles: ["tls"]
     restart: unless-stopped
     environment:
-      MENDWATCH_DOMAIN: ${MENDWATCH_DOMAIN:?set MENDWATCH_DOMAIN in deploy/.env}
+      MENDWATCH_DOMAIN: ${MENDWATCH_DOMAIN:-}
     ports:
       - "80:80"
       - "443:443"

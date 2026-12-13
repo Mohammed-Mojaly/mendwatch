@@ -24,7 +24,7 @@ type Retention struct {
 	Hour   time.Duration
 }
 
-// DefaultRetention is SPEC §3: raw 48 h, 1 min for 30 days, 1 h for 1 year.
+// DefaultRetention keeps raw samples 48 h, 1-minute rollups 30 days and hourly ones 1 year.
 var DefaultRetention = Retention{Raw: 48 * time.Hour, Minute: 30 * 24 * time.Hour, Hour: 365 * 24 * time.Hour}
 
 // Row is one raw sample. ServiceID 0 means the server itself.

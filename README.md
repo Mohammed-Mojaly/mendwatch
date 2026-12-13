@@ -10,7 +10,7 @@ Self-hosted monitoring and self-healing for Linux servers that run hosting contr
 
 It is not a general observability platform: no deep metrics, no app deployment, no web terminal.
 
-> Status: pre-release. The code is complete through the planned milestones but has not yet run on production aaPanel servers. See [docs/progress/STATUS.md](docs/progress/STATUS.md).
+> Status: early release. Tested on aaPanel, HestiaCP, CloudPanel, CyberPanel, Docker, Coolify and Dokploy servers, on Ubuntu 26.04 and CentOS Stream 10.
 
 ## How it works
 
@@ -18,63 +18,114 @@ It is not a general observability platform: no deep metrics, no app deployment, 
  server ── mendwatch-agent ──(WebSocket over TLS, outbound only)──▶ hub (Laravel for Go + PostgreSQL) ──▶ email / Telegram
 ```
 
-The agent discovers services, checks them, repairs them according to the policy the hub sends, and reports metrics and events. It keeps healing with its cached policy if the hub is down. The hub never sends shell commands: it can only ask an agent to restart, reload or rescan a service the agent itself discovered, and the agent's safety limits (protected services such as SSH are never touched; at most 10 automatic actions per service per hour) cannot be changed from the hub.
-
 ## Quick start
 
-### 1. Run the hub (Docker)
+You need a separate server for the hub (1 vCPU, 1–2 GB RAM, 20 GB disk, Ubuntu or Debian with Docker), and a domain for it. The steps below use a Cloudflare Tunnel for HTTPS, so no port is opened on the hub's server; [other options](#https-without-cloudflare-tunnel) follow.
+
+### 1. Install the hub
 
 ```bash
 git clone https://github.com/Mohammed-Mojaly/mendwatch && cd mendwatch
-cp deploy/.env.example deploy/.env           # database password, domain
-cp deploy/hub.env.example deploy/hub.env     # APP_URL; APP_KEY below
-docker compose -f deploy/docker-compose.yml build
-docker compose -f deploy/docker-compose.yml run --rm hub key:generate --show   # paste into APP_KEY
-docker compose -f deploy/docker-compose.yml --profile tls up -d               # with automatic HTTPS (Caddy)
+cp deploy/.env.example deploy/.env
+cp deploy/hub.env.example deploy/hub.env
+sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" deploy/.env
+sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" deploy/hub.env
+sed -i "s|^APP_URL=.*|APP_URL=https://monitor.example.com|" deploy/hub.env      # your hub's address
 ```
 
-Open `https://<your domain>` and create the first admin. Without Docker, see [docs/install.md](docs/install.md).
+In Cloudflare, open **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**, name it, and copy the token from the install command it shows (the long string after `--token`). Under **Public hostname**, add your hub's hostname with service type `HTTP` and URL `hub:8000`. Put the token in `deploy/.env`:
 
-### 2. Add a server
+```bash
+sed -i "s|^CLOUDFLARE_TUNNEL_TOKEN=.*|CLOUDFLARE_TUNNEL_TOKEN=paste-the-token-here|" deploy/.env
+docker compose -f deploy/docker-compose.yml --profile cloudflare up -d
+```
+
+### 2. Create the first admin
+
+Open your hub's address. The setup page asks for a **setup code**, so nobody else can claim a new hub before you do. The hub prints it in its log:
+
+```bash
+docker compose -f deploy/docker-compose.yml logs hub | grep 'setup code'
+```
+
+### 3. Add a server
 
 In the dashboard choose **Servers → Add server**, then run the command it shows on the server as root:
 
 ```bash
-curl -fsSL https://hub.example.com/agent/install.sh \
-  | sudo sh -s -- --hub https://hub.example.com --token mwe_... --download https://hub.example.com/agent
+curl -fsSL https://monitor.example.com/agent/install.sh \
+  | sudo sh -s -- --hub https://monitor.example.com --token mwe_... --download https://monitor.example.com/agent
 ```
 
-The hub serves the installer and the agent binaries itself, so servers never need access to the source repository. Add `--observe-only` to watch and alert without ever restarting anything on that server. The token works once and expires after an hour. The installer verifies the binary's SHA-256 checksum, installs a systemd unit and enrolls the agent. The server appears in the dashboard within seconds, with its services already discovered and the default rules applied.
+The hub serves the installer and the agent binaries itself. Add `--observe-only` to watch and alert without ever restarting anything on that server. The token works once and expires after an hour. The installer verifies the binary's SHA-256 checksum, installs a systemd unit and enrolls the agent. The server appears in the dashboard within seconds, with its services already discovered and the default rules applied.
 
-### 3. Get alerts
+### 4. Get alerts
 
-**Channels → Add channel** (SMTP or Telegram), send a test message, then route it: to everything, a group, one server or one rule, with a minimum severity.
+**Channels → New channel** (SMTP or Telegram), press **Send test**, then route it: to everything, a group, one server or one rule, with a minimum severity. For Telegram, create a bot with [@BotFather](https://t.me/BotFather), send your bot a message, then paste its token and press **Detect chats**.
 
 ## Updating
 
-**Hub.** Back up the database, then rebuild and restart:
+**Hub.** Back up the database, then fetch the new image and restart:
 
 ```bash
-docker compose -f deploy/docker-compose.yml exec -T db pg_dump -U mendwatch mendwatch > mendwatch-backup.sql
+cd mendwatch
+docker compose -f deploy/docker-compose.yml exec -T db pg_dump -U mendwatch mendwatch > ~/mendwatch-backup.sql
 git pull
-docker compose -f deploy/docker-compose.yml build
-docker compose -f deploy/docker-compose.yml --profile tls up -d
+docker compose -f deploy/docker-compose.yml pull
+docker compose -f deploy/docker-compose.yml --profile cloudflare up -d
 ```
 
-Migrations run when the hub starts, and data stays in the Docker volumes. The dashboard is part of the hub, so it is updated too. Agents reconnect on their own and resend the events they buffered while the hub was away.
+Migrations run when the hub starts, and data stays in the Docker volumes. The dashboard is part of the hub, so it is updated too. Agents reconnect on their own and resend the events they buffered while the hub was away. To stay on one release, set `MENDWATCH_VERSION=v0.1.0` (for example) in `deploy/.env`.
 
 **Agents.** Each hub image carries the agent of the same version. On each server, run the install command again without `--token`. The server keeps its enrollment and its settings, including `--observe-only`:
 
 ```bash
-curl -fsSL https://hub.example.com/agent/install.sh \
-  | sudo sh -s -- --hub https://hub.example.com --download https://hub.example.com/agent
+curl -fsSL https://monitor.example.com/agent/install.sh \
+  | sudo sh -s -- --hub https://monitor.example.com --download https://monitor.example.com/agent
 ```
 
 The hub accepts agents one protocol version behind, so you can update servers at your own pace.
 
+## HTTPS without Cloudflare Tunnel
+
+The hub listens on `127.0.0.1:8000` over plain HTTP. Anything that terminates TLS in front of it works, as long as it passes WebSocket upgrades for `/agent/v1/connect`:
+
+- **Caddy (included).** Point the domain's DNS at the server, set `MENDWATCH_DOMAIN` in `deploy/.env` and start with `--profile tls` instead of `--profile cloudflare`. Caddy gets a Let's Encrypt certificate by itself. It needs ports 80 and 443 free.
+- **An existing nginx** (for example on a panel server). Use a site with a certificate and:
+
+  ```nginx
+  location / {
+      proxy_pass http://127.0.0.1:8000;
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $connection_upgrade;   # map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_read_timeout 1h;
+  }
+  ```
+
+Agents verify the certificate, so a self-signed certificate does not work without `--insecure` (testing only).
+
+### Without Docker
+
+The hub is one Go binary plus `public/`, and needs PostgreSQL 14 or newer. Build it with `cd hub && npm ci && npm run build && CGO_ENABLED=0 go build -trimpath -o app .`, and the agent files it serves with `scripts/build-agent.sh storage/agent v0.1.0`. Set `APP_KEY`, `APP_URL`, `DATABASE_URL`, and `SESSION_DRIVER=database CACHE_STORE=database QUEUE_CONNECTION=database` in its `.env`, then use the units in `deploy/systemd/`: `mendwatch-hub` (migrates, serves the dashboard, holds agent connections; run exactly one) and `mendwatch-hub-worker` (sends notifications).
+
+### Settings
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `MENDWATCH_HUB_URL` | `APP_URL` | Address agents and alert links use |
+| `MENDWATCH_OFFLINE_THRESHOLD` | `60` | Seconds without contact before a server is offline |
+| `MENDWATCH_TRUSTED_PROXIES` | none | Proxy addresses or networks whose forwarded headers are trusted, or `*` |
+| `MENDWATCH_AGENT_RELEASE_URL` | the hub (`<hub>/agent`) | Another download location for the agent |
+| `MENDWATCH_ALLOW_INSECURE_AGENTS` | `false` | Accept agents over plain HTTP (testing only) |
+| `TELEGRAM_API_URL` | Telegram | Bot API base URL (for a local Bot API server) |
+
 ## Supported systems
 
-Agent: Linux amd64 and arm64 with systemd. Targeted: Ubuntu 20.04+, Debian 11+, AlmaLinux/Rocky 8+, CentOS 7. aaPanel is detected automatically; other servers use the generic systemd detector.
+Agent: Linux amd64 and arm64 with systemd. Tested on Ubuntu 26.04 and CentOS Stream 10; built for Ubuntu 20.04+, Debian 11+ and AlmaLinux/Rocky 8+ as well. Panels and platforms: aaPanel (detected automatically), and any systemd server through the generic detector, including HestiaCP, CloudPanel, CyberPanel, Docker containers and swarm services (alerts only).
 
 ## Agent commands
 
@@ -90,7 +141,7 @@ Uninstall: `curl -fsSL https://hub.example.com/agent/install.sh | sudo sh -s -- 
 
 ## Development
 
-Repository layout: `agent/` (Go agent), `hub/` (Laravel for Go app, Inertia + React), `pkg/` (protocol and rules shared by both), `deploy/`, `scripts/`, `test/e2e/`. Contributor and hand-off notes are in [docs/progress/](docs/progress/README.md).
+Repository layout: `agent/` (Go agent), `hub/` (Laravel for Go app, Inertia + React), `pkg/` (protocol and rules shared by both), `deploy/`, `scripts/`, `test/e2e/`.
 
 ```bash
 (cd pkg && go test -race ./...)

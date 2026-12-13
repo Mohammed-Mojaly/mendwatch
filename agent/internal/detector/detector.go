@@ -108,7 +108,7 @@ type Detector interface {
 	Services(env Env) ([]Service, error)
 }
 
-// PanelData is the hook for panel-level data (SPEC §14: sites, SSL expiry,
+// PanelData is the hook for panel-level data (planned: sites, SSL expiry,
 // cron jobs, backups). No detector implements it yet.
 type PanelData interface {
 	Sites(env Env) ([]Site, error)
