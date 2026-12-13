@@ -50,6 +50,28 @@ The hub serves the installer and the agent binaries itself, so servers never nee
 
 **Channels → Add channel** (SMTP or Telegram), send a test message, then route it: to everything, a group, one server or one rule, with a minimum severity.
 
+## Updating
+
+**Hub.** Back up the database, then rebuild and restart:
+
+```bash
+docker compose -f deploy/docker-compose.yml exec -T db pg_dump -U mendwatch mendwatch > mendwatch-backup.sql
+git pull
+docker compose -f deploy/docker-compose.yml build
+docker compose -f deploy/docker-compose.yml --profile tls up -d
+```
+
+Migrations run when the hub starts, and data stays in the Docker volumes. The dashboard is part of the hub, so it is updated too. Agents reconnect on their own and resend the events they buffered while the hub was away.
+
+**Agents.** Each hub image carries the agent of the same version. On each server, run the install command again without `--token`. The server keeps its enrollment and its settings, including `--observe-only`:
+
+```bash
+curl -fsSL https://hub.example.com/agent/install.sh \
+  | sudo sh -s -- --hub https://hub.example.com --download https://hub.example.com/agent
+```
+
+The hub accepts agents one protocol version behind, so you can update servers at your own pace.
+
 ## Supported systems
 
 Agent: Linux amd64 and arm64 with systemd. Targeted: Ubuntu 20.04+, Debian 11+, AlmaLinux/Rocky 8+, CentOS 7. aaPanel is detected automatically; other servers use the generic systemd detector.

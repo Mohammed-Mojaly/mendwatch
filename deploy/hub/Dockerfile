@@ -36,12 +36,14 @@ RUN apk add --no-cache ca-certificates tzdata \
 WORKDIR /app
 COPY --from=binary /out/app ./app
 COPY --from=assets /src/hub/public ./public
-COPY --from=agent /out/agent ./storage/agent
+# Outside storage/: the storage volume would hide a newer image's agent after an update.
+COPY --from=agent /out/agent ./agent-dist
 COPY deploy/hub/entrypoint.sh /usr/local/bin/mendwatch-entrypoint
 RUN mkdir -p storage/app storage/framework storage/logs && chown -R mendwatch:mendwatch storage
 USER mendwatch
 ENV APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr SERVER_HOST=0.0.0.0 SERVER_PORT=8000 \
-	SESSION_DRIVER=database CACHE_STORE=database QUEUE_CONNECTION=database
+	SESSION_DRIVER=database CACHE_STORE=database QUEUE_CONNECTION=database \
+	MENDWATCH_AGENT_DIST=/app/agent-dist
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -q -O /dev/null http://127.0.0.1:8000/up || exit 1
 ENTRYPOINT ["mendwatch-entrypoint"]
