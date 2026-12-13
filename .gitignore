@@ -8,3 +8,12 @@ coverage.*
 /agent/mendwatch-agent
 /deploy/.env
 /deploy/hub.env
+
+# Kept on the maintainer's machine only: specification, progress notes,
+# design notes and coding-assistant files.
+/docs/
+/SPEC.md
+/hub/AGENTS.md
+/hub/CLAUDE.md
+/hub/.agents/
+/hub/README.md
