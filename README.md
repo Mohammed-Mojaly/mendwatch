@@ -20,7 +20,7 @@ It is not a general observability platform: no deep metrics, no app deployment, 
 
 ## Quick start
 
-You need a separate server for the hub (1 vCPU, 1–2 GB RAM, 20 GB disk, Ubuntu or Debian with Docker), and a domain for it. The steps below use a Cloudflare Tunnel for HTTPS, so no port is opened on the hub's server; [other options](#https-without-cloudflare-tunnel) follow.
+You need a separate server for the hub (1 vCPU, 1–2 GB RAM, 20 GB disk, Linux with Docker) and a domain name for it.
 
 ### 1. Install the hub
 
@@ -33,12 +33,40 @@ sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" deploy/hub.env
 sed -i "s|^APP_URL=.*|APP_URL=https://monitor.example.com|" deploy/hub.env      # your hub's address
 ```
 
-In Cloudflare, open **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**, name it, and copy the token from the install command it shows (the long string after `--token`). Under **Public hostname**, add your hub's hostname with service type `HTTP` and URL `hub:8000`. Put the token in `deploy/.env`:
+Agents only connect over HTTPS. Pick one way to serve the hub:
 
-```bash
-sed -i "s|^CLOUDFLARE_TUNNEL_TOKEN=.*|CLOUDFLARE_TUNNEL_TOKEN=paste-the-token-here|" deploy/.env
-docker compose -f deploy/docker-compose.yml --profile cloudflare up -d
-```
+- **Caddy (built in, simplest).** Point the domain's DNS `A` record at the hub's server; ports 80 and 443 must be free.
+
+  ```bash
+  sed -i "s|^MENDWATCH_DOMAIN=.*|MENDWATCH_DOMAIN=monitor.example.com|" deploy/.env
+  docker compose -f deploy/docker-compose.yml --profile tls up -d
+  ```
+
+  Caddy gets a Let's Encrypt certificate by itself.
+
+- **Cloudflare Tunnel** (domain on Cloudflare; no port opened). In Cloudflare, open **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**, copy the token from the install command it shows (the long string after `--token`), and under **Public hostname** add your hub's hostname with service `HTTP` and URL `hub:8000`. Then:
+
+  ```bash
+  sed -i "s|^CLOUDFLARE_TUNNEL_TOKEN=.*|CLOUDFLARE_TUNNEL_TOKEN=paste-the-token-here|" deploy/.env
+  docker compose -f deploy/docker-compose.yml --profile cloudflare up -d
+  ```
+
+- **Your own web server** (for example nginx on a panel server). Start the hub alone with `docker compose -f deploy/docker-compose.yml up -d`; it listens on `127.0.0.1:8000`. Proxy your HTTPS site to it, passing WebSocket upgrades:
+
+  ```nginx
+  location / {
+      proxy_pass http://127.0.0.1:8000;
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $connection_upgrade;   # map $http_upgrade $connection_upgrade { default upgrade; '' close; }
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_read_timeout 1h;
+  }
+  ```
+
+Agents verify the certificate, so a self-signed one does not work (`--insecure` is for testing only).
 
 ### 2. Create the first admin
 
@@ -72,7 +100,7 @@ cd mendwatch
 docker compose -f deploy/docker-compose.yml exec -T db pg_dump -U mendwatch mendwatch > ~/mendwatch-backup.sql
 git pull
 docker compose -f deploy/docker-compose.yml pull
-docker compose -f deploy/docker-compose.yml --profile cloudflare up -d
+docker compose -f deploy/docker-compose.yml --profile tls up -d   # the same profile you installed with, or none
 ```
 
 Migrations run when the hub starts, and data stays in the Docker volumes. The dashboard is part of the hub, so it is updated too. Agents reconnect on their own and resend the events they buffered while the hub was away. To stay on one release, set `MENDWATCH_VERSION=v0.1.0` (for example) in `deploy/.env`.
@@ -86,27 +114,7 @@ curl -fsSL https://monitor.example.com/agent/install.sh \
 
 The hub accepts agents one protocol version behind, so you can update servers at your own pace.
 
-## HTTPS without Cloudflare Tunnel
-
-The hub listens on `127.0.0.1:8000` over plain HTTP. Anything that terminates TLS in front of it works, as long as it passes WebSocket upgrades for `/agent/v1/connect`:
-
-- **Caddy (included).** Point the domain's DNS at the server, set `MENDWATCH_DOMAIN` in `deploy/.env` and start with `--profile tls` instead of `--profile cloudflare`. Caddy gets a Let's Encrypt certificate by itself. It needs ports 80 and 443 free.
-- **An existing nginx** (for example on a panel server). Use a site with a certificate and:
-
-  ```nginx
-  location / {
-      proxy_pass http://127.0.0.1:8000;
-      proxy_http_version 1.1;
-      proxy_set_header Upgrade $http_upgrade;
-      proxy_set_header Connection $connection_upgrade;   # map $http_upgrade $connection_upgrade { default upgrade; '' close; }
-      proxy_set_header Host $host;
-      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-      proxy_set_header X-Forwarded-Proto $scheme;
-      proxy_read_timeout 1h;
-  }
-  ```
-
-Agents verify the certificate, so a self-signed certificate does not work without `--insecure` (testing only).
+## Other setups
 
 ### Without Docker
 

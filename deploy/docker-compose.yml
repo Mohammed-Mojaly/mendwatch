@@ -2,8 +2,8 @@
 #
 #   docker compose -f deploy/docker-compose.yml pull     # the published image
 #   docker compose -f deploy/docker-compose.yml build    # or build it from this checkout
-#   docker compose -f deploy/docker-compose.yml --profile cloudflare up -d   # HTTPS through a Cloudflare Tunnel
-#   docker compose -f deploy/docker-compose.yml --profile tls up -d          # or HTTPS with Caddy
+#   docker compose -f deploy/docker-compose.yml --profile tls up -d          # HTTPS with Caddy
+#   docker compose -f deploy/docker-compose.yml --profile cloudflare up -d   # or through a Cloudflare Tunnel
 #
 # The hub listens on 127.0.0.1:8000 only. Put it behind one of the two profiles
 # or your own reverse proxy with TLS: agents refuse plain http.
