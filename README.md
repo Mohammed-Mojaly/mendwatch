@@ -1,28 +1,42 @@
 # Mendwatch
 
-Self-hosted monitoring and self-healing for Linux servers that run hosting control panels, starting with aaPanel.
+Self-hosted monitoring and self-healing for Linux servers. A small agent on each server finds the services that run there, checks that they are alive and answering, repairs them by your rules, and alerts you by email or Telegram. One dashboard for all your servers, whatever runs on them.
 
-- **One-command agent install** on each server (static Go binary, systemd service).
-- **Automatic service discovery**: panel-aware (aaPanel paths, multiple PHP versions, init scripts) and generic (systemd).
-- **Health checks and automatic repair** driven by rules you edit in the dashboard: restart or reload, with backoff, attempt limits, cooldowns and maintenance mode.
-- **Server metrics**: CPU, memory, swap, load, disk, network; per-service CPU and memory.
-- **Alerts** by email (SMTP) and Telegram, routed per server, group or rule, in English or Arabic.
+## What it watches
 
-It is not a general observability platform: no deep metrics, no app deployment, no web terminal.
+| | |
+| --- | --- |
+| **Web servers** | nginx, Apache, OpenLiteSpeed (checked with a real request, not just an open port) |
+| **PHP** | PHP-FPM, every version side by side (pool answers, not just the socket) |
+| **Databases** | MySQL, MariaDB, PostgreSQL, MongoDB |
+| **Caches and queues** | Redis, Valkey, Memcached, Supervisor |
+| **Containers** | Docker itself, every container with a restart policy, Docker Swarm services (alerts only) |
+| **System** | SSH, cron, custom systemd units you add |
+| **Server** | CPU, memory, swap, load, disk, network; CPU and memory per service and per container |
 
-> Status: early release. Tested on aaPanel, HestiaCP, CloudPanel, CyberPanel, Docker, Coolify and Dokploy servers, on Ubuntu 26.04 and CentOS Stream 10.
+It understands the server it runs on:
+
+- **Control panels:** aaPanel (its own paths and init scripts), HestiaCP, CloudPanel, CyberPanel.
+- **App platforms:** Docker, Coolify, Dokploy.
+- **Plain servers:** anything with systemd, such as Ubuntu, Debian, AlmaLinux, Rocky or CentOS.
+
+Tested on real servers with each of the panels and platforms above, on Ubuntu 26.04 and CentOS Stream 10.
+
+**Repairs are careful.** A crashed or frozen service is restarted with backoff and attempt limits. A service whose configuration is broken is not restarted; you get an alert with the error instead. A container you stopped on purpose is left alone, and maintenance mode pauses repairs on a server or service while you work on it. SSH, Docker and the panel are never restarted automatically. Any server can run in observe-only mode: alerts, no repairs.
+
+It is not a general observability platform: no log search, no app deployment, no web terminal.
 
 ## How it works
 
 ```
- server ── mendwatch-agent ──(WebSocket over TLS, outbound only)──▶ hub (Laravel for Go + PostgreSQL) ──▶ email / Telegram
+ server ── mendwatch-agent ──(WebSocket over HTTPS, outbound only)──▶ hub (dashboard + PostgreSQL) ──▶ email / Telegram
 ```
 
 ## Quick start
 
-You need a separate server for the hub (1 vCPU, 1–2 GB RAM, 20 GB disk, Linux with Docker) and a domain name for it.
-
 ### 1. Install the hub
+
+**Requirements:** a Linux server with Docker (1 vCPU, 1–2 GB RAM, 20 GB disk), and an `https://` address for it. The hub serves plain HTTP on one port; put HTTPS in front of it in whatever way you prefer (a reverse proxy, a CDN, a load balancer). It must pass WebSocket connections on `/agent/v1/connect`. Agents refuse plain HTTP.
 
 ```bash
 git clone https://github.com/Mohammed-Mojaly/mendwatch && cd mendwatch
@@ -30,43 +44,14 @@ cp deploy/.env.example deploy/.env
 cp deploy/hub.env.example deploy/hub.env
 sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" deploy/.env
 sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" deploy/hub.env
-sed -i "s|^APP_URL=.*|APP_URL=https://monitor.example.com|" deploy/hub.env      # your hub's address
+sed -i "s|^APP_URL=.*|APP_URL=https://monitor.example.com|" deploy/hub.env      # your hub's https address
 ```
 
-Agents only connect over HTTPS. Pick one way to serve the hub:
+In `deploy/.env`, set where the hub listens: `MENDWATCH_BIND` (`127.0.0.1` for a proxy on the same machine, `0.0.0.0` to reach it from outside) and `MENDWATCH_PORT` (default `8000`). Then start it:
 
-- **Caddy (built in, simplest).** Point the domain's DNS `A` record at the hub's server; ports 80 and 443 must be free.
-
-  ```bash
-  sed -i "s|^MENDWATCH_DOMAIN=.*|MENDWATCH_DOMAIN=monitor.example.com|" deploy/.env
-  docker compose -f deploy/docker-compose.yml --profile tls up -d
-  ```
-
-  Caddy gets a Let's Encrypt certificate by itself.
-
-- **Cloudflare Tunnel** (domain on Cloudflare; no port opened). In Cloudflare, open **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**, copy the token from the install command it shows (the long string after `--token`), and under **Public hostname** add your hub's hostname with service `HTTP` and URL `hub:8000`. Then:
-
-  ```bash
-  sed -i "s|^CLOUDFLARE_TUNNEL_TOKEN=.*|CLOUDFLARE_TUNNEL_TOKEN=paste-the-token-here|" deploy/.env
-  docker compose -f deploy/docker-compose.yml --profile cloudflare up -d
-  ```
-
-- **Your own web server** (for example nginx on a panel server). Start the hub alone with `docker compose -f deploy/docker-compose.yml up -d`; it listens on `127.0.0.1:8000`. Proxy your HTTPS site to it, passing WebSocket upgrades:
-
-  ```nginx
-  location / {
-      proxy_pass http://127.0.0.1:8000;
-      proxy_http_version 1.1;
-      proxy_set_header Upgrade $http_upgrade;
-      proxy_set_header Connection $connection_upgrade;   # map $http_upgrade $connection_upgrade { default upgrade; '' close; }
-      proxy_set_header Host $host;
-      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-      proxy_set_header X-Forwarded-Proto $scheme;
-      proxy_read_timeout 1h;
-  }
-  ```
-
-Agents verify the certificate, so a self-signed one does not work (`--insecure` is for testing only).
+```bash
+docker compose -f deploy/docker-compose.yml up -d
+```
 
 ### 2. Create the first admin
 
@@ -100,7 +85,7 @@ cd mendwatch
 docker compose -f deploy/docker-compose.yml exec -T db pg_dump -U mendwatch mendwatch > ~/mendwatch-backup.sql
 git pull
 docker compose -f deploy/docker-compose.yml pull
-docker compose -f deploy/docker-compose.yml --profile tls up -d   # the same profile you installed with, or none
+docker compose -f deploy/docker-compose.yml up -d
 ```
 
 Migrations run when the hub starts, and data stays in the Docker volumes. The dashboard is part of the hub, so it is updated too. Agents reconnect on their own and resend the events they buffered while the hub was away. To stay on one release, set `MENDWATCH_VERSION=v0.1.0` (for example) in `deploy/.env`.
@@ -133,7 +118,7 @@ The hub is one Go binary plus `public/`, and needs PostgreSQL 14 or newer. Build
 
 ## Supported systems
 
-Agent: Linux amd64 and arm64 with systemd. Tested on Ubuntu 26.04 and CentOS Stream 10; built for Ubuntu 20.04+, Debian 11+ and AlmaLinux/Rocky 8+ as well. Panels and platforms: aaPanel (detected automatically), and any systemd server through the generic detector, including HestiaCP, CloudPanel, CyberPanel, Docker containers and swarm services (alerts only).
+Agent: Linux amd64 and arm64 with systemd. Hub: anywhere Docker runs, or one Go binary with PostgreSQL 14+.
 
 ## Agent commands
 

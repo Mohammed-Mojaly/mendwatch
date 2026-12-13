@@ -1,12 +1,9 @@
 # Mendwatch hub with PostgreSQL. See README.md, "Quick start".
 #
-#   docker compose -f deploy/docker-compose.yml pull     # the published image
-#   docker compose -f deploy/docker-compose.yml build    # or build it from this checkout
-#   docker compose -f deploy/docker-compose.yml --profile tls up -d          # HTTPS with Caddy
-#   docker compose -f deploy/docker-compose.yml --profile cloudflare up -d   # or through a Cloudflare Tunnel
+#   docker compose -f deploy/docker-compose.yml up -d
 #
-# The hub listens on 127.0.0.1:8000 only. Put it behind one of the two profiles
-# or your own reverse proxy with TLS: agents refuse plain http.
+# The hub serves plain HTTP on MENDWATCH_BIND:MENDWATCH_PORT (deploy/.env).
+# Agents connect only over HTTPS, so put HTTPS in front of it however you like.
 
 name: mendwatch
 
@@ -37,7 +34,7 @@ services:
     environment:
       DATABASE_URL: postgres://mendwatch:${POSTGRES_PASSWORD}@db:5432/mendwatch?sslmode=disable
     ports:
-      - "${MENDWATCH_BIND:-127.0.0.1}:8000:8000"
+      - "${MENDWATCH_BIND:-127.0.0.1}:${MENDWATCH_PORT:-8000}:8000"
     volumes:
       - storage:/app/storage
     depends_on:
@@ -59,32 +56,6 @@ services:
       hub:
         condition: service_started
 
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    profiles: ["cloudflare"]
-    restart: unless-stopped
-    command: ["tunnel", "--no-autoupdate", "run"]
-    environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
-    depends_on:
-      - hub
-
-  caddy:
-    image: caddy:2-alpine
-    profiles: ["tls"]
-    restart: unless-stopped
-    environment:
-      MENDWATCH_DOMAIN: ${MENDWATCH_DOMAIN:-}
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./hub/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy:/data
-    depends_on:
-      - hub
-
 volumes:
   db:
   storage:
-  caddy:

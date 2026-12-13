@@ -1,4 +1,0 @@
-{$MENDWATCH_DOMAIN:set-MENDWATCH_DOMAIN-in-deploy-env.invalid} {
-	encode zstd gzip
-	reverse_proxy hub:8000
-}
