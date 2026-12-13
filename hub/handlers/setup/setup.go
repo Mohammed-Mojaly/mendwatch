@@ -15,6 +15,7 @@ import (
 
 	"app/actions"
 	"app/models"
+	"app/support"
 )
 
 type Admin struct {
@@ -23,6 +24,7 @@ type Admin struct {
 	Password             string `json:"password"`
 	PasswordConfirmation string `json:"password_confirmation"`
 	HubURL               string `json:"hub_url"`
+	SetupCode            string `json:"setup_code"`
 }
 
 func (f *Admin) Rules() validation.Rules {
@@ -31,6 +33,7 @@ func (f *Admin) Rules() validation.Rules {
 		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255)),
 		rule.Field(&f.Password, rule.Required, rule.Password, rule.Same(&f.PasswordConfirmation)),
 		rule.Field(&f.HubURL, rule.Required, rule.URLSchemes("https", "http"), rule.Max(255)),
+		rule.Field(&f.SetupCode, rule.Required, rule.Max(64)),
 	)
 }
 
@@ -42,6 +45,7 @@ func Create(r *web.Request) *web.Response {
 	if done {
 		return web.Redirect("/login")
 	}
+	actions.SetupCode(r) // logged now, so it is in the log when the operator looks
 	settings, err := actions.LoadSettings(r)
 	if err != nil {
 		return web.Fail(err)
@@ -60,6 +64,9 @@ func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[Admin]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if !actions.SetupCodeMatches(r, form.SetupCode) {
+		return web.Fail(support.FieldError("setup_code", "This is not the setup code in the hub's log."))
 	}
 
 	hashed, err := hash.Make(r, form.Password)

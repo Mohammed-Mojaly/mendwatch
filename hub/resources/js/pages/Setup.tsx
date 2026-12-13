@@ -21,12 +21,29 @@ export default function Setup({ hub_url }: { hub_url: string }) {
             >
                 {({ errors, processing }) => (
                     <>
-                        <fieldset className="space-y-4">
+                        <Field
+                            label={t('setup.code')}
+                            htmlFor="setup_code"
+                            error={errors.setup_code}
+                            hint={t('setup.codeHint')}
+                        >
+                            <input
+                                id="setup_code"
+                                name="setup_code"
+                                className="input font-mono"
+                                autoComplete="off"
+                                spellCheck={false}
+                                placeholder="XXXX-XXXX-XXXX"
+                                required
+                                autoFocus
+                            />
+                        </Field>
+                        <fieldset className="space-y-4 border-t border-slate-200 pt-5">
                             <legend className="mb-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">
                                 {t('setup.admin')}
                             </legend>
                             <Field label={t('common.name')} htmlFor="name" error={errors.name}>
-                                <input id="name" name="name" className="input" autoComplete="name" required autoFocus />
+                                <input id="name" name="name" className="input" autoComplete="name" required />
                             </Field>
                             <Field label={t('common.email')} htmlFor="email" error={errors.email}>
                                 <input

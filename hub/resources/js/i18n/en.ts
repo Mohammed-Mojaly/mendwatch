@@ -106,6 +106,9 @@ export const en = {
     'setup.title': 'Set up {name}',
     'setup.intro': 'Create the first administrator account and tell agents where to reach this hub.',
     'setup.admin': 'Administrator',
+    'setup.code': 'Setup code',
+    'setup.codeHint':
+        "Printed in the hub's log. With Docker: docker compose -f deploy/docker-compose.yml logs hub | grep 'setup code'",
     'setup.hub': 'Hub address',
     'setup.hubUrl': 'Hub URL',
     'setup.hubUrlHint': 'The public address agents connect to, for example https://monitor.example.com',
