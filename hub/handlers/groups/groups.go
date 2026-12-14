@@ -68,7 +68,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "success", "saved")
-	return web.Redirect("/groups")
+	return web.Back()
 }
 
 func Update(r *web.Request) *web.Response {

@@ -12,14 +12,15 @@ import (
 )
 
 type TemplatesInput struct {
-	Titles  map[string]string `json:"titles"`
-	Subject string            `json:"subject"`
-	Text    string            `json:"text"`
-	HTML    string            `json:"html"`
+	Titles   map[string]string `json:"titles"`
+	Subject  string            `json:"subject"`
+	Text     string            `json:"text"`
+	HTML     string            `json:"html"`
+	Telegram string            `json:"telegram"`
 }
 
 func (f TemplatesInput) templates() notify.Templates {
-	return notify.Templates{Titles: f.Titles, Subject: f.Subject, Text: f.Text, HTML: f.HTML}
+	return notify.Templates{Titles: f.Titles, Subject: f.Subject, Text: f.Text, HTML: f.HTML, Telegram: f.Telegram}
 }
 
 func Edit(r *web.Request) *web.Response {

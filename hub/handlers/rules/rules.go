@@ -24,6 +24,22 @@ type RuleInput struct {
 	ScopeType  string         `json:"scope_type"`
 	ScopeID    string         `json:"scope_id"`
 	Definition map[string]any `json:"definition"`
+	ReturnTo   string         `json:"return_to"`
+}
+
+// Prefill opens the rule form for a scope, e.g. from a server's page, and goes back there after saving.
+type Prefill struct {
+	ScopeType string `json:"scope_type"`
+	ScopeID   string `json:"scope_id"`
+	ReturnTo  string `json:"return_to"`
+}
+
+// afterSave sends the user back to a page of this app they came from, or to the rule list.
+func afterSave(to string) *web.Response {
+	if strings.HasPrefix(to, "/") && !strings.HasPrefix(to, "//") && !strings.ContainsAny(to, "\\\r\n") {
+		return web.Redirect(to)
+	}
+	return web.Redirect("/rules")
 }
 
 func Index(r *web.Request) *web.Response {
@@ -48,7 +64,11 @@ func Create(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Rules/Form", inertia.Props{"rule": nil, "scopes": scopes, "schema": schema()})
+	prefill, err := r.Query[Prefill]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Rules/Form", inertia.Props{"rule": nil, "scopes": scopes, "schema": schema(), "prefill": prefill})
 }
 
 func Edit(r *web.Request) *web.Response {
@@ -60,7 +80,11 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Rules/Form", inertia.Props{"rule": rule, "scopes": scopes, "schema": schema()})
+	prefill, err := r.Query[Prefill]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Rules/Form", inertia.Props{"rule": rule, "scopes": scopes, "schema": schema(), "prefill": prefill})
 }
 
 func Store(r *web.Request) *web.Response {
@@ -84,7 +108,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "success", "saved")
-	return web.Redirect("/rules")
+	return afterSave(form.ReturnTo)
 }
 
 func Update(r *web.Request) *web.Response {
@@ -112,7 +136,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "success", "saved")
-	return web.Redirect("/rules")
+	return afterSave(form.ReturnTo)
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -126,7 +150,7 @@ func Destroy(r *web.Request) *web.Response {
 	_, _ = db.Exec(r, `delete from channel_bindings where scope_type = 'rule' and scope_id = ?`, row.UID)
 	_ = actions.Audit(r, models.CurrentUser(r), r.IP(), "rule.deleted", "rule", row.UID, map[string]any{"name": row.Name})
 	inertia.Flash(r, "success", "deleted")
-	return web.Redirect("/rules")
+	return web.Back()
 }
 
 // normalize validates the scope, ties service-scope rules to their service, and validates the rule.

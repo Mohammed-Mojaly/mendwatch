@@ -74,7 +74,7 @@ func TestBrokenTemplatesAreRefusedAndNeverBlockAlerts(t *testing.T) {
 		}
 	}
 	r := notify.Templates{Text: "{{.Nope}}"}.MustRender(notify.SampleAlert(notify.EventResolved))
-	if !strings.HasPrefix(r.Text, "[WARNING] Resolved") {
+	if !strings.HasPrefix(r.Text, "✅ [WARNING] Resolved") {
 		t.Fatalf("no fallback to defaults: %q", r.Text)
 	}
 }
@@ -236,5 +236,62 @@ func TestTelegramSendAndDetect(t *testing.T) {
 	bad := client.New(telegram.Config{BotToken: "999999999:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", ChatID: "1"})
 	if err := bad.Send(context.Background(), notify.Message{}); err == nil || strings.Contains(err.Error(), "BBBB") {
 		t.Fatalf("expected an error without the token, got %v", err)
+	}
+}
+
+func TestTelegramTemplateShowsWhatKindOfAlertItIs(t *testing.T) {
+	tpl := notify.DefaultTemplates()
+	a := notify.SampleAlert(notify.EventOpened)
+	a.What = "disk <90%> & rising"
+	r, err := tpl.Render(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"🔴 <b>Problem detected</b>", "<b>web-01</b> › nginx", "#critical",
+		"disk &lt;90%&gt; &amp; rising", `<a href="https://mendwatch.example.com/incidents/42">`} {
+		if !strings.Contains(r.Telegram, want) {
+			t.Fatalf("telegram body lacks %q:\n%s", want, r.Telegram)
+		}
+	}
+	for ev, icon := range map[string]string{notify.EventResolved: "✅", notify.EventHealSucceeded: "🛠️", notify.EventHealFailed: "🚨"} {
+		r := tpl.MustRender(notify.SampleAlert(ev))
+		if !strings.HasPrefix(r.Telegram, icon) {
+			t.Fatalf("%s starts %q", ev, r.Telegram)
+		}
+	}
+}
+
+func TestTelegramSendsHTMLAndFallsBackToText(t *testing.T) {
+	const token = "123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	var mu sync.Mutex
+	var sent []map[string]any
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var p map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&p)
+		mu.Lock()
+		sent = append(sent, p)
+		mu.Unlock()
+		if p["parse_mode"] == "HTML" && strings.Contains(p["text"].(string), "<blink>") {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"ok":false,"description":"Bad Request: can't parse entities: Unsupported start tag \"blink\""}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"ok":true,"result":{}}`)
+	}))
+	defer ts.Close()
+	sender := (&telegram.Client{API: ts.URL, HTTP: ts.Client()}).New(telegram.Config{BotToken: token, ChatID: "1"})
+
+	if err := sender.Send(context.Background(), notify.Message{Text: "plain", HTML: "<b>rich</b>"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(sent) != 1 || sent[0]["parse_mode"] != "HTML" || sent[0]["text"] != "<b>rich</b>" {
+		t.Fatalf("rich send: %v", sent)
+	}
+	sent = nil
+	if err := sender.Send(context.Background(), notify.Message{Text: "plain", HTML: "<blink>x</blink>"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(sent) != 2 || sent[1]["parse_mode"] != nil || sent[1]["text"] != "plain" {
+		t.Fatalf("fallback: %v", sent)
 	}
 }

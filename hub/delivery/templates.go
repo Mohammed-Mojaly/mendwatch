@@ -48,6 +48,9 @@ func SaveTemplates(ctx context.Context, t notify.Templates) error {
 	if t.HTML != d.HTML {
 		stored.HTML = t.HTML
 	}
+	if t.Telegram != d.Telegram {
+		stored.Telegram = t.Telegram
+	}
 	_, err := db.Exec(ctx, `insert into settings (key, value, updated_at) values (?, ?::jsonb, ?)
 		on conflict (key) do update set value = excluded.value, updated_at = excluded.updated_at`,
 		templatesKey, db.NewJSON(stored), date.Now(ctx))

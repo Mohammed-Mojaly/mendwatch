@@ -7,15 +7,15 @@ export default function Login() {
     const name = usePage().props.name;
 
     return (
-        <div className="card p-6 sm:p-8">
+        <div className="card p-6 shadow-xl shadow-slate-900/5 sm:p-8">
             <Head title={t('login.title')} />
-            <h1 className="text-lg font-semibold text-slate-900">{t('login.title')}</h1>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900">{t('login.welcome')}</h1>
             <p className="mt-1 text-sm text-slate-500">{t('login.subtitle', { name })}</p>
 
             <Form
                 action="/login"
                 method="post"
-                className="mt-6 space-y-4"
+                className="mt-7 space-y-4"
                 resetOnError={['password']}
                 transform={(data) => ({ ...data, remember: data.remember === 'on' || data.remember === true })}
             >
@@ -26,8 +26,9 @@ export default function Login() {
                                 id="email"
                                 name="email"
                                 type="email"
-                                className="input"
+                                className="input py-2.5"
                                 autoComplete="username"
+                                placeholder="you@example.com"
                                 required
                                 autoFocus
                             />
@@ -37,12 +38,12 @@ export default function Login() {
                                 id="password"
                                 name="password"
                                 type="password"
-                                className="input"
+                                className="input py-2.5"
                                 autoComplete="current-password"
                                 required
                             />
                         </Field>
-                        <label className="flex items-center gap-2 text-sm text-slate-700">
+                        <label className="flex items-center gap-2 text-sm text-slate-600">
                             <input
                                 type="checkbox"
                                 name="remember"
@@ -50,8 +51,8 @@ export default function Login() {
                             />
                             {t('login.remember')}
                         </label>
-                        <button type="submit" className="btn btn-primary w-full" disabled={processing}>
-                            {t('login.submit')}
+                        <button type="submit" className="btn btn-primary w-full py-2.5" disabled={processing}>
+                            {processing ? t('login.signingIn') : t('login.submit')}
                         </button>
                     </>
                 )}

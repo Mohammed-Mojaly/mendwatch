@@ -65,12 +65,27 @@ func (c *Client) New(cfg Config) *Sender { return &Sender{client: c, cfg: cfg} }
 var _ notify.Notifier = (*Sender)(nil)
 
 // Send posts msg to the configured chat. msg.Recipient is ignored: the chat is the recipient.
+// msg.HTML, when set, is sent as Telegram HTML; if Telegram cannot parse it
+// (a custom template with an unsupported tag), the plain text goes instead.
 func (s *Sender) Send(ctx context.Context, msg notify.Message) error {
+	if html := strings.TrimSpace(msg.HTML); html != "" && len(html) <= 4096 {
+		err := s.send(ctx, html, "HTML")
+		if err == nil || !strings.Contains(err.Error(), "can't parse entities") {
+			return err
+		}
+	}
 	text := msg.Text
 	if len(text) > 4000 {
 		text = text[:4000]
 	}
+	return s.send(ctx, text, "")
+}
+
+func (s *Sender) send(ctx context.Context, text, mode string) error {
 	payload := map[string]any{"chat_id": s.cfg.ChatID, "text": text, "disable_web_page_preview": true}
+	if mode != "" {
+		payload["parse_mode"] = mode
+	}
 	var res struct {
 		OK          bool   `json:"ok"`
 		Description string `json:"description"`

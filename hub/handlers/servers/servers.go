@@ -48,10 +48,41 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Servers/Index", inertia.Props{"servers": list, "groups": groups, "filters": filters})
+	stats, err := db.Select[serverStats](r, `select s.id as server_id,
+		(select count(*) from services v where v.server_id = s.id and v.present) as services,
+		(select count(*) from services v where v.server_id = s.id and v.present and v.state in ('stopped', 'degraded')) as services_down,
+		(select count(*) from incidents i where i.server_id = s.id and i.status = 'open') as open_incidents
+		from servers s`)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Servers/Index", inertia.Props{"servers": list, "groups": groups, "filters": filters, "stats": stats})
+}
+
+type serverStats struct {
+	ServerID      int64 `json:"server_id"`
+	Services      int64 `json:"services"`
+	ServicesDown  int64 `json:"services_down"`
+	OpenIncidents int64 `json:"open_incidents"`
+}
+
+type ruleRef struct {
+	ID        int64  `json:"id"`
+	UID       string `json:"uid"`
+	ScopeType string `json:"scope_type"`
+	ScopeID   string `json:"scope_id"`
+}
+
+type channelOption struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Verified bool   `json:"verified"`
+	Enabled  bool   `json:"enabled"`
 }
 
 type effectiveChannel struct {
+	BindingID   int64  `json:"binding_id"`
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
 	Type        string `json:"type"`
@@ -77,13 +108,13 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	channels, err := db.Select[effectiveChannel](r, `select distinct c.id, c.name, c.type, b.scope_type, b.min_severity, c.healthy
+	channels, err := db.Select[effectiveChannel](r, `select b.id as binding_id, c.id, c.name, c.type, b.scope_type, b.min_severity, c.healthy
 		from channel_bindings b join notification_channels c on c.id = b.notification_channel_id
 		where c.enabled and c.verified_at is not null and (
 			(? and b.scope_type = 'server' and b.scope_id = ?) or (not ? and (
 				b.scope_type = 'global' or (b.scope_type = 'server' and b.scope_id = ?)
 				or (b.scope_type = 'group' and b.scope_id in (select server_group_id::text from server_group_members where server_id = ?)))))
-		order by c.name`, srv.ExclusiveChannels, strconv.FormatInt(srv.ID, 10), srv.ExclusiveChannels, strconv.FormatInt(srv.ID, 10), srv.ID)
+		order by c.name, b.id`, srv.ExclusiveChannels, strconv.FormatInt(srv.ID, 10), srv.ExclusiveChannels, strconv.FormatInt(srv.ID, 10), srv.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -98,16 +129,27 @@ func Show(r *web.Request) *web.Response {
 	if effective == nil {
 		effective = []rules.Rule{}
 	}
+	refs, err := db.Select[ruleRef](r, `select id, uid, scope_type, scope_id from rules`)
+	if err != nil {
+		return web.Fail(err)
+	}
+	options, err := db.Select[channelOption](r, `select id, name, type, verified_at is not null as verified, enabled
+		from notification_channels order by name`)
+	if err != nil {
+		return web.Fail(err)
+	}
 	gw := services.From(r).Gateway
 	return inertia.Render("Servers/Show", inertia.Props{
-		"server":    srv,
-		"connected": gw != nil && gw.IsConnected(srv.ID),
-		"services":  svcs,
-		"incidents": incidents,
-		"rules":     effective,
-		"channels":  channels,
-		"commands":  commands,
-		"groups":    groups,
+		"server":          srv,
+		"connected":       gw != nil && gw.IsConnected(srv.ID),
+		"services":        svcs,
+		"incidents":       incidents,
+		"rules":           effective,
+		"channels":        channels,
+		"commands":        commands,
+		"groups":          groups,
+		"rule_refs":       refs,
+		"channel_options": options,
 	})
 }
 

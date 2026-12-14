@@ -13,31 +13,40 @@ export function PageHeader({
     description,
     actions,
     back,
+    icon,
     children,
 }: {
     title: string;
     description?: ReactNode;
     actions?: ReactNode;
     back?: { href: string; label: string };
+    icon?: ReactNode;
     children?: ReactNode;
 }) {
     return (
-        <div className="mb-6">
+        <div className="mb-6 animate-fade-in">
             <Head title={title} />
             {back && (
                 <Link
                     href={back.href}
-                    className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"
+                    className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800"
                 >
                     <span aria-hidden="true">←</span>
                     {back.label}
                 </Link>
             )}
             <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0">
-                    <h1 className="text-xl font-semibold tracking-tight text-slate-900">{title}</h1>
-                    {description && <div className="mt-1 max-w-3xl text-sm text-slate-500">{description}</div>}
-                    {children}
+                <div className="flex min-w-0 items-start gap-3.5">
+                    {icon && (
+                        <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-on-accent shadow-sm shadow-brand-900/20">
+                            {icon}
+                        </span>
+                    )}
+                    <div className="min-w-0">
+                        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
+                        {description && <div className="mt-1 max-w-3xl text-sm text-slate-500">{description}</div>}
+                        {children}
+                    </div>
                 </div>
                 {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
             </div>
@@ -63,8 +72,8 @@ export function Card({
     return (
         <section className={cx('card', className)}>
             {(title || actions) && (
-                <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
-                    <div>
+                <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+                    <div className="min-w-0">
                         {title && <h2 className="text-sm font-semibold text-slate-900">{title}</h2>}
                         {description && <p className="mt-0.5 text-xs text-slate-500">{description}</p>}
                     </div>
@@ -309,19 +318,44 @@ export function Meter({ value, label }: { value: number | null | undefined; labe
     const color = v >= 90 ? 'bg-red-500' : v >= 75 ? 'bg-amber-500' : 'bg-brand-500';
     return (
         <div className="flex min-w-24 items-center gap-2" title={label}>
-            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200">
-                <div className={cx('h-full rounded-full', color)} style={{ width: `${v}%` }} />
+            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100">
+                <div
+                    className={cx('h-full rounded-full transition-[width] duration-500', color)}
+                    style={{ width: `${v}%` }}
+                />
             </div>
-            <span className="text-xs text-slate-600 tabular-nums">{Math.round(value)}%</span>
+            <span
+                className={cx(
+                    'w-8 text-xs tabular-nums',
+                    v >= 90 ? 'font-semibold text-red-700' : v >= 75 ? 'text-amber-700' : 'text-slate-600',
+                )}
+            >
+                {Math.round(value)}%
+            </span>
         </div>
     );
 }
 
-export function EmptyState({ title, children, icon }: { title: string; children?: ReactNode; icon?: ReactNode }) {
+export function EmptyState({
+    title,
+    children,
+    icon,
+    description,
+}: {
+    title: string;
+    children?: ReactNode;
+    icon?: ReactNode;
+    description?: ReactNode;
+}) {
     return (
         <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-            {icon && <div className="text-slate-300">{icon}</div>}
-            <p className="text-sm text-slate-500">{title}</p>
+            {icon && (
+                <div className="mb-1 flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-400 ring-8 ring-slate-50">
+                    {icon}
+                </div>
+            )}
+            <p className="text-sm font-medium text-slate-700">{title}</p>
+            {description && <p className="max-w-sm text-xs text-slate-500">{description}</p>}
             {children}
         </div>
     );
@@ -331,14 +365,18 @@ export function Modal({
     open,
     onClose,
     title,
+    description,
     children,
     footer,
+    size = 'md',
 }: {
     open: boolean;
     onClose: () => void;
     title: string;
+    description?: ReactNode;
     children?: ReactNode;
     footer?: ReactNode;
+    size?: 'md' | 'lg';
 }) {
     const ref = useRef<HTMLDialogElement>(null);
     useEffect(() => {
@@ -361,13 +399,17 @@ export function Modal({
                     onClose();
                 }
             }}
-            className="m-auto w-full max-w-md rounded-lg bg-white p-0 text-slate-800 shadow-xl backdrop:bg-black/50"
+            className={cx(
+                'm-auto w-[calc(100%-2rem)] rounded-2xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-[2px]',
+                size === 'lg' ? 'max-w-xl' : 'max-w-md',
+            )}
         >
             {open && (
-                <div className="p-5">
+                <div className="animate-fade-in p-6">
                     <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-                    {children && <div className="mt-2 text-sm text-slate-600">{children}</div>}
-                    {footer && <div className="mt-5 flex justify-end gap-2">{footer}</div>}
+                    {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+                    {children && <div className="mt-3 text-sm text-slate-600">{children}</div>}
+                    {footer && <div className="mt-6 flex justify-end gap-2">{footer}</div>}
                 </div>
             )}
         </dialog>
@@ -557,7 +599,19 @@ export function Alert({
     );
 }
 
-export function DescriptionList({ items }: { items: [ReactNode, ReactNode][] }) {
+export function DescriptionList({ items, rows }: { items: [ReactNode, ReactNode][]; rows?: boolean }) {
+    if (rows) {
+        return (
+            <dl className="divide-y divide-slate-100 text-sm">
+                {items.map(([term, value], i) => (
+                    <div key={i} className="flex items-baseline justify-between gap-4 py-2 first:pt-0 last:pb-0">
+                        <dt className="shrink-0 text-xs text-slate-500">{term}</dt>
+                        <dd className="min-w-0 truncate text-end text-slate-800">{value}</dd>
+                    </div>
+                ))}
+            </dl>
+        );
+    }
     return (
         <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
             {items.map(([term, value], i) => (

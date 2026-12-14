@@ -96,6 +96,17 @@ func Notifier(ctx context.Context, ch *models.NotificationChannel, cfg Config) (
 	return nil, fmt.Errorf("channel %d has no usable configuration", ch.ID)
 }
 
+// RichBody is the rendered body a channel type formats itself: HTML mail, or Telegram's HTML subset.
+func RichBody(channelType string, msg notify.Rendered) string {
+	switch channelType {
+	case TypeSMTP:
+		return msg.HTML
+	case TypeTelegram:
+		return msg.Telegram
+	}
+	return ""
+}
+
 // SendTest sends a test message to every recipient of a channel and marks it verified on success.
 func SendTest(ctx context.Context, ch *models.NotificationChannel) error {
 	cfg, err := Decrypt(ctx, ch)
@@ -108,7 +119,7 @@ func SendTest(ctx context.Context, ch *models.NotificationChannel) error {
 	}
 	msg := render(ctx, notify.Alert{Event: notify.EventTest, Severity: "info", Server: ch.Name, At: date.Now(ctx)})
 	for _, r := range Recipients(ch, cfg) {
-		if err := n.Send(ctx, notify.Message{Recipient: r.Address, Subject: msg.Subject, Text: msg.Text, HTML: msg.HTML}); err != nil {
+		if err := n.Send(ctx, notify.Message{Recipient: r.Address, Subject: msg.Subject, Text: msg.Text, HTML: RichBody(ch.Type, msg)}); err != nil {
 			recordFailure(ctx, ch, err)
 			return err
 		}
@@ -231,7 +242,7 @@ func alertFallback(ctx context.Context, failed *models.NotificationChannel) {
 			What: failed.LastError, Reason: fmt.Sprintf("%d consecutive failures", alerting.UnhealthyAfter), At: date.Now(ctx),
 		})
 		for _, r := range Recipients(ch, cfg) {
-			if err := n.Send(ctx, notify.Message{Recipient: r.Address, Subject: msg.Subject, Text: msg.Text, HTML: msg.HTML}); err != nil {
+			if err := n.Send(ctx, notify.Message{Recipient: r.Address, Subject: msg.Subject, Text: msg.Text, HTML: RichBody(ch.Type, msg)}); err != nil {
 				slog.WarnContext(ctx, "fallback alert failed", "channel", ch.ID, "err", err)
 			}
 		}

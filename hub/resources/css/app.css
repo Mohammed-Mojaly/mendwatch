@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
 
 @source '../js';
 
@@ -8,16 +9,20 @@
 
 @theme {
     --font-sans:
-        ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Tahoma, Arial, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+        'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Tahoma, Arial,
+        sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
     --color-brand-50: #effaf8;
     --color-brand-100: #d5f2ec;
+    --color-brand-200: #a9e5d9;
+    --color-brand-300: #6fd0be;
+    --color-brand-400: #2fb39d;
     --color-brand-500: #14907e;
     --color-brand-600: #0f766e;
     --color-brand-700: #0d5f59;
     --color-brand-800: #0c4a46;
+    --color-brand-900: #0a3634;
 
     /* Text on a coloured surface (buttons, logo): white in both themes. */
     --color-on-accent: #ffffff;
@@ -35,6 +40,7 @@
 
     body {
         @apply bg-slate-50 text-slate-800;
+        font-feature-settings: 'cv11', 'ss01', 'ss03';
     }
 
     button:not(:disabled),
@@ -50,7 +56,11 @@
 
 @layer components {
     .input {
-        @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500;
+        @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs transition-colors placeholder:text-slate-400 hover:border-slate-400 focus:border-brand-500 focus:ring-3 focus:ring-brand-500/15 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500;
+    }
+
+    .input-sm {
+        @apply px-2.5 py-1.5 text-xs;
     }
 
     .input-error {
@@ -58,27 +68,32 @@
     }
 
     .label {
-        @apply mb-1 block text-sm font-medium text-slate-700;
+        @apply mb-1.5 block text-sm font-medium text-slate-700;
     }
 
     .hint {
-        @apply mt-1 text-xs text-slate-500;
+        @apply mt-1.5 text-xs text-slate-500;
     }
 
     .btn {
-        @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+        @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium whitespace-nowrap transition-all select-none active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100;
     }
 
     .btn-sm {
-        @apply px-2.5 py-1 text-xs;
+        @apply rounded-md px-2.5 py-1 text-xs;
+    }
+
+    .btn-icon {
+        @apply p-2;
     }
 
     .btn-primary {
-        @apply bg-brand-600 text-on-accent shadow-xs hover:bg-brand-700;
+        @apply bg-brand-600 text-on-accent shadow-sm ring-1 shadow-brand-900/10 ring-brand-700/40 ring-inset hover:bg-brand-700;
+        background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.1), transparent);
     }
 
     .btn-secondary {
-        @apply border border-slate-300 bg-white text-slate-700 shadow-xs hover:bg-slate-50;
+        @apply border border-slate-300 bg-white text-slate-700 shadow-xs hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900;
     }
 
     .btn-danger {
@@ -90,7 +105,11 @@
     }
 
     .card {
-        @apply rounded-lg border border-slate-200 bg-white shadow-xs;
+        @apply rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.04),0_1px_3px_rgb(15_23_42/0.03)];
+    }
+
+    .card-link {
+        @apply transition-all hover:-translate-y-px hover:border-slate-300 hover:shadow-md;
     }
 
     .table {
@@ -98,11 +117,19 @@
     }
 
     .table th {
-        @apply border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-start text-xs font-semibold tracking-wide text-slate-500 uppercase;
+        @apply border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 text-start text-[11px] font-semibold tracking-wider whitespace-nowrap text-slate-500 uppercase;
     }
 
     .table td {
         @apply border-b border-slate-100 px-4 py-3 align-middle;
+    }
+
+    .table tbody tr {
+        @apply transition-colors;
+    }
+
+    .table tbody tr:hover td {
+        @apply bg-slate-50/70;
     }
 
     .table tr:last-child td {
@@ -111,6 +138,43 @@
 
     .link {
         @apply font-medium text-brand-700 hover:text-brand-800 hover:underline;
+    }
+
+    .chip {
+        @apply inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900;
+    }
+
+    .chip[aria-pressed='true'] {
+        @apply border-brand-600 bg-brand-600 text-on-accent hover:text-on-accent;
+    }
+
+    .kbd {
+        @apply inline-flex min-w-5 items-center justify-center rounded border border-slate-300 bg-slate-50 px-1 font-sans text-[10px] font-medium text-slate-500;
+    }
+
+    .eyebrow {
+        @apply text-[11px] font-semibold tracking-wider text-slate-500 uppercase;
+    }
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.animate-fade-in {
+    animation: fade-in 0.18s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-fade-in {
+        animation: none;
     }
 }
 
@@ -150,6 +214,7 @@
     --color-violet-800: #ddd6fe;
     --color-brand-50: #0c2b28;
     --color-brand-100: #134540;
+    --color-brand-200: #1b5c55;
     --color-brand-700: #5eead4;
     --color-brand-800: #99f6e4;
 }
@@ -160,6 +225,10 @@
     --color-slate-400: #94a3b8;
     --color-slate-500: #64748b;
     --color-slate-900: #0f172a;
+}
+
+.dark .card {
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset;
 }
 
 .dark .btn-primary:hover {

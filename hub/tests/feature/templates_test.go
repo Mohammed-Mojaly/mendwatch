@@ -46,8 +46,9 @@ func TestAlertsUseTheStoredTemplates(t *testing.T) {
 	tg.start(t, client)
 	telegramChannel(t, client, "Ops chat", "-1001", "info")
 
-	client.PatchJSON("/notification-templates",
-		templateBody("", "{{.Title}}: {{.Server}}", map[string]string{"opened": "تم رصد مشكلة"})).AssertValid()
+	body := templateBody("", "{{.Title}}: {{.Server}}", map[string]string{"opened": "تم رصد مشكلة"})
+	body["telegram"] = "{{.Icon}} <b>{{.Title}}</b>: {{.Server}}"
+	client.PatchJSON("/notification-templates", body).AssertValid()
 
 	serverID, _ := enrolledServer(t, client, &user, nginx())
 	err := (actions.AgentBackend{}).Event(client.Context(), serverID, "evt-tpl", protocol.Event{Kind: protocol.EventRuleFired,
@@ -60,7 +61,7 @@ func TestAlertsUseTheStoredTemplates(t *testing.T) {
 		t.Fatalf("pushed %d deliveries", len(pushed))
 	}
 	client.Attempt(pushed[0].Job).AssertSucceeded()
-	if len(tg.texts) != 1 || !strings.HasPrefix(tg.texts[0], "تم رصد مشكلة: ") {
+	if len(tg.texts) != 1 || !strings.HasPrefix(tg.texts[0], "🟠 <b>تم رصد مشكلة</b>: ") {
 		t.Fatalf("telegram got %q", tg.texts)
 	}
 }

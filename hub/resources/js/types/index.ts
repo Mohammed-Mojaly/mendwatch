@@ -4,10 +4,21 @@ export interface AuthUser {
     email: string;
 }
 
+export interface JumpServer {
+    id: number;
+    name: string;
+    hostname: string;
+    status: string;
+}
+
 export interface SharedProps {
     name: string;
     status?: string | null;
     auth: { user: AuthUser | null };
+    version: string;
+    repository: string;
+    open_incidents: number;
+    jump_servers?: JumpServer[] | null;
 }
 
 export interface Flash {

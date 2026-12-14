@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"app/database/migrations"
 	"app/database/schema"
 	"app/database/seeders"
+	"app/internal/buildinfo"
 	"app/internal/gateway"
 	"app/jobs"
 	"app/listeners"
@@ -97,14 +99,33 @@ func ticks() []laravel.Tick {
 	}
 }
 
+type jumpServer struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	Hostname string `json:"hostname"`
+	Status   string `json:"status"`
+}
+
 func share(r *web.Request) (inertia.Props, error) {
 	var user any
+	var openIncidents int64
 	if u := models.CurrentUser(r); u != nil {
 		user = map[string]any{"id": u.ID, "name": u.Name, "email": u.Email}
+		openIncidents, _ = db.SelectOne[int64](r, `select count(*) from incidents where status = 'open'`)
 	}
 	return inertia.Props{
-		"name":   config.From(r).App.Name,
-		"status": r.Session().Get("status"),
-		"auth":   map[string]any{"user": user},
+		"name":           config.From(r).App.Name,
+		"status":         r.Session().Get("status"),
+		"auth":           map[string]any{"user": user},
+		"version":        buildinfo.Version,
+		"repository":     buildinfo.Repository,
+		"open_incidents": openIncidents,
+		// The quick-jump palette loads these only when it opens.
+		"jump_servers": inertia.Optional(func(ctx context.Context) ([]jumpServer, error) {
+			if models.CurrentUser(r) == nil {
+				return []jumpServer{}, nil
+			}
+			return db.Select[jumpServer](ctx, `select id, name, hostname, status from servers order by name limit 500`)
+		}),
 	}, nil
 }

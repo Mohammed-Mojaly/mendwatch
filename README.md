@@ -1,6 +1,61 @@
+<div align="center">
+
 # Mendwatch
 
-Self-hosted monitoring and self-healing for Linux servers. A small agent on each server finds the services that run there, checks that they are alive and answering, repairs them by your rules, and alerts you by email or Telegram. One dashboard for all your servers, whatever runs on them.
+**Self-hosted monitoring that repairs your Linux servers, not just pages you about them.**
+
+A small agent on each server finds the services that run there, checks that they are alive and answering,
+restarts them by your rules, and alerts you by email or Telegram. One dashboard for all your servers, whatever runs on them.
+
+[![Release](https://img.shields.io/github/v/release/Mohammed-Mojaly/mendwatch?sort=semver)](https://github.com/Mohammed-Mojaly/mendwatch/releases)
+[![CI](https://github.com/Mohammed-Mojaly/mendwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohammed-Mojaly/mendwatch/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[Quick start](#quick-start) · [What it watches](#what-it-watches) · [Updating](#updating) · [Security](SECURITY.md)
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/dashboard-dark.webp">
+  <img alt="The Mendwatch dashboard: fleet health, servers that need attention and open incidents" src=".github/screenshots/dashboard.webp">
+</picture>
+
+## Why Mendwatch
+
+- **It fixes, then tells you.** A crashed nginx, PHP-FPM pool or database is restarted with backoff and attempt limits, and you get one message that says what broke and what was done.
+- **Nothing to configure per service.** The agent discovers web servers, PHP versions, databases, caches and containers on its own, and sensible default rules apply from the first minute.
+- **Fits the server you already have.** aaPanel, HestiaCP, CloudPanel, CyberPanel, Coolify, Dokploy, plain Docker or plain systemd.
+- **Outbound only.** The agent dials the hub over HTTPS; no open ports on your servers, no SSH keys handed over.
+- **Rules where you need them.** Defaults for everything, then narrower rules for a group, one server or one service, each with its own severity and action.
+- **Alerts people read.** Telegram and email messages show severity, server, service, the problem, what was done and a link to the incident.
+- **A dashboard built for daily use.** Health at a glance, servers in a table or cards, a tabbed page per server, sortable and filterable lists, a <kbd>Ctrl</kbd> <kbd>K</kbd> command palette, light and dark themes.
+
+<table>
+  <tr>
+    <td width="50%"><img alt="A server's page: live gauges and tabs for services, metrics, incidents, rules and alerts" src=".github/screenshots/server.webp"></td>
+    <td width="50%"><img alt="The servers list with status filters, sortable columns and per-server load" src=".github/screenshots/servers.webp"></td>
+  </tr>
+  <tr>
+    <td><img alt="Rules with scope, severity and action filters" src=".github/screenshots/rules.webp"></td>
+    <td><img alt="An incident's timeline: detected, repair attempts, notifications, resolved" src=".github/screenshots/incident.webp"></td>
+  </tr>
+</table>
+
+A Telegram alert, with the default template:
+
+```text
+🛠️ Repaired automatically
+web-01 › nginx  ·  #warning
+
+Problem
+nginx is stopped
+
+Action
+restart attempt 1 of 3
+
+🕒 2026-12-14 09:41:07 UTC
+🔗 Open the incident
+```
 
 ## What it watches
 
@@ -28,9 +83,18 @@ It is not a general observability platform: no log search, no app deployment, no
 
 ## How it works
 
+```mermaid
+flowchart LR
+  subgraph servers [Your servers]
+    A1[mendwatch-agent]
+    A2[mendwatch-agent]
+  end
+  A1 -- "WebSocket over HTTPS<br/>outbound only" --> H
+  A2 --> H
+  H["Hub<br/>dashboard + PostgreSQL"] --> N[Email / Telegram]
 ```
- server ── mendwatch-agent ──(WebSocket over HTTPS, outbound only)──▶ hub (dashboard + PostgreSQL) ──▶ email / Telegram
-```
+
+Each agent detects, checks and repairs locally, so a server keeps healing itself even while the hub is unreachable; it buffers its events and sends them when the connection returns. The hub stores history, applies your rules, opens incidents and sends the alerts.
 
 ## Quick start
 
@@ -149,4 +213,4 @@ See [SECURITY.md](SECURITY.md). Please report vulnerabilities privately.
 
 ## License
 
-MIT
+[MIT](LICENSE)

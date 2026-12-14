@@ -53,3 +53,22 @@ func TestServiceScopedRulesTargetTheirService(t *testing.T) {
 		t.Fatalf("definition id %q != uid %q", rule.Definition.V.ID, rule.UID)
 	}
 }
+
+func TestRuleFormReturnsToThePageItWasOpenedFrom(t *testing.T) {
+	client, _ := signedIn(t)
+	def := func(name string) map[string]any {
+		return map[string]any{
+			"name": name, "enabled": true, "target": map[string]any{"type": "server"},
+			"when": map[string]any{"metric": "server.cpu_percent", "op": ">", "value": 95},
+			"for":  "5m", "then": "notify", "severity": "warning",
+		}
+	}
+	client.Get("/rules/create?scope_type=global&return_to=/servers/1?tab=rules").AssertOK().
+		AssertProp("prefill.return_to", "/servers/1?tab=rules")
+	client.PostJSON("/rules", map[string]any{"scope_type": "global", "definition": def("Back home"),
+		"return_to": "/servers/1?tab=rules"}).AssertRedirect("/servers/1?tab=rules")
+	for _, unsafe := range []string{"//evil.example", "https://evil.example", "/\\evil.example"} {
+		client.PostJSON("/rules", map[string]any{"scope_type": "global", "definition": def("Unsafe " + unsafe),
+			"return_to": unsafe}).AssertRedirect("/rules")
+	}
+}

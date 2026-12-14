@@ -8,7 +8,9 @@ import {
     IconMoon,
     IconSun,
     IconDashboard,
+    IconGithub,
     IconGroups,
+    IconSearch,
     IconLogo,
     IconLogout,
     IconMenu,
@@ -19,6 +21,7 @@ import {
     IconUsers,
     IconX,
 } from '@/components/icons';
+import { CommandPalette } from '@/components/CommandPalette';
 import { Toasts } from '@/components/Toasts';
 import { cx } from '@/components/ui';
 import { type TranslationKey, useT } from '@/i18n';
@@ -76,26 +79,29 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     const { url, props } = usePage();
     const path = url.split('#')[0];
     return (
-        <div className="flex h-full flex-col">
-            <Link href="/" className="flex items-center gap-2.5 px-5 py-5" onClick={onNavigate}>
-                <span className="flex size-8 items-center justify-center rounded-md bg-brand-600 text-white">
+        <div className="flex h-full flex-col bg-[radial-gradient(120%_60%_at_0%_0%,rgb(20_144_126/0.18),transparent_60%)]">
+            <Link href="/" className="flex items-center gap-3 px-5 pt-5 pb-6" onClick={onNavigate}>
+                <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-400 to-brand-700 text-white shadow-lg ring-1 shadow-brand-500/30 ring-white/15">
                     <IconLogo size={20} />
                 </span>
                 <span>
-                    <span className="block text-sm leading-tight font-semibold text-white">{props.name}</span>
+                    <span className="block text-[15px] leading-tight font-semibold tracking-tight text-white">
+                        {props.name}
+                    </span>
                     <span className="block text-[11px] leading-tight text-slate-400">{t('app.tagline')}</span>
                 </span>
             </Link>
             <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
                 {sections.map((section) => (
                     <div key={section.label}>
-                        <p className="px-2 pb-1.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                        <p className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.12em] text-slate-500 uppercase">
                             {t(section.label)}
                         </p>
                         <ul className="space-y-0.5">
                             {section.items.map((item) => {
                                 const active = item.match(path);
                                 const Icon = item.icon;
+                                const badge = item.href === '/incidents' ? props.open_incidents : 0;
                                 return (
                                     <li key={item.href}>
                                         <Link
@@ -103,14 +109,24 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                                             onClick={onNavigate}
                                             aria-current={active ? 'page' : undefined}
                                             className={cx(
-                                                'flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
+                                                'relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
                                                 active
-                                                    ? 'bg-white/10 text-white'
-                                                    : 'text-slate-300 hover:bg-white/5 hover:text-white',
+                                                    ? 'bg-white/[0.08] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]'
+                                                    : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-100',
                                             )}
                                         >
-                                            <Icon size={18} />
-                                            {t(item.label)}
+                                            {active && (
+                                                <span className="absolute inset-y-2 -start-3 w-1 rounded-e-full bg-brand-400" />
+                                            )}
+                                            <span className={active ? 'text-brand-300' : undefined}>
+                                                <Icon size={18} />
+                                            </span>
+                                            <span className="flex-1">{t(item.label)}</span>
+                                            {badge > 0 && (
+                                                <span className="rounded-full bg-red-500 px-1.5 py-px text-[10px] font-semibold text-white tabular-nums">
+                                                    {badge}
+                                                </span>
+                                            )}
                                         </Link>
                                     </li>
                                 );
@@ -119,6 +135,25 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     </div>
                 ))}
             </nav>
+            <div className="border-t border-white/[0.06] p-3">
+                <a
+                    href={props.repository}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group flex items-center gap-3 rounded-lg px-2.5 py-2 text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-white"
+                >
+                    <IconGithub size={18} />
+                    <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-medium">{t('nav.github')}</span>
+                        <span className="block text-[11px] text-slate-500 group-hover:text-slate-400">
+                            {t('nav.githubHint')}
+                        </span>
+                    </span>
+                    <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                        {props.version}
+                    </span>
+                </a>
+            </div>
         </div>
     );
 }
@@ -222,23 +257,54 @@ function ThemeToggle() {
     );
 }
 
+function SearchButton({ onOpen }: { onOpen: () => void }) {
+    const t = useT();
+    const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+    return (
+        <button
+            type="button"
+            onClick={onOpen}
+            className="flex w-full max-w-sm items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-400 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-600"
+        >
+            <IconSearch size={15} />
+            <span className="flex-1 text-start">{t('palette.open')}</span>
+            <span className="hidden items-center gap-0.5 sm:flex">
+                <span className="kbd">{mac ? '⌘' : 'Ctrl'}</span>
+                <span className="kbd">K</span>
+            </span>
+        </button>
+    );
+}
+
 export default function AppLayout({ children }: { children: ReactNode }) {
     const t = useT();
     const [drawer, setDrawer] = useState(false);
+    const [palette, setPalette] = useState(false);
+
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                setPalette((v) => !v);
+            }
+        };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, []);
 
     return (
         <div className="min-h-screen">
-            <aside className="theme-fixed fixed inset-y-0 start-0 z-20 hidden w-60 bg-slate-900 lg:block">
+            <aside className="theme-fixed fixed inset-y-0 start-0 z-20 hidden w-64 bg-[#0b1120] lg:block">
                 <Sidebar />
             </aside>
 
             {drawer && (
                 <div className="fixed inset-0 z-40 lg:hidden">
                     <div className="absolute inset-0 bg-black/50" onClick={() => setDrawer(false)} />
-                    <aside className="theme-fixed absolute inset-y-0 start-0 w-64 bg-slate-900 shadow-xl">
+                    <aside className="theme-fixed absolute inset-y-0 start-0 w-64 bg-[#0b1120] shadow-xl">
                         <button
                             type="button"
-                            className="absolute end-2 top-4 rounded-md p-1.5 text-slate-400 hover:text-white"
+                            className="absolute end-2 top-4 z-10 rounded-md p-1.5 text-slate-400 hover:text-white"
                             onClick={() => setDrawer(false)}
                             aria-label={t('nav.closeMenu')}
                         >
@@ -249,8 +315,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 </div>
             )}
 
-            <div className="lg:ps-60">
-                <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
+            <div className="lg:ps-64">
+                <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-slate-200/80 bg-white/80 px-4 backdrop-blur-md sm:px-6 lg:px-8">
                     <button
                         type="button"
                         className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden"
@@ -259,12 +325,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     >
                         <IconMenu size={20} />
                     </button>
+                    <SearchButton onOpen={() => setPalette(true)} />
                     <div className="flex-1" />
                     <ThemeToggle />
                     <UserMenu />
                 </header>
-                <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+                <main className="mx-auto max-w-[1400px] px-4 py-7 sm:px-6 lg:px-8">{children}</main>
             </div>
+            <CommandPalette open={palette} onClose={() => setPalette(false)} />
             <Toasts />
         </div>
     );

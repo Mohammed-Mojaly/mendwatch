@@ -17,13 +17,16 @@ type Templates struct {
 	Subject string            `json:"subject"`
 	Text    string            `json:"text"`
 	HTML    string            `json:"html"`
+	// Telegram is Telegram's HTML subset: <b>, <i>, <u>, <s>, <code>, <pre>, <a href>.
+	Telegram string `json:"telegram"`
 }
 
 // Rendered is an alert turned into a message body.
 type Rendered struct {
-	Subject string `json:"subject"`
-	Text    string `json:"text"`
-	HTML    string `json:"html"`
+	Subject  string `json:"subject"`
+	Text     string `json:"text"`
+	HTML     string `json:"html"`
+	Telegram string `json:"telegram"`
 }
 
 // Data is what a template sees.
@@ -40,6 +43,7 @@ type Data struct {
 	URL      string
 	Time     string
 	Color    string
+	Icon     string
 }
 
 // Variables documents Data for the template editor.
@@ -56,6 +60,7 @@ var Variables = []struct{ Name, Description string }{
 	{".URL", "Link to the incident in the dashboard (may be empty)"},
 	{".Time", "When it happened, UTC"},
 	{".Color", "A colour for the severity (HTML only)"},
+	{".Icon", "An emoji for the event and severity, e.g. 🔴 for a critical problem"},
 }
 
 var defaultTitles = map[string]string{
@@ -72,7 +77,7 @@ var TitleEvents = []string{EventOpened, EventHealSucceeded, EventHealFailed, Eve
 
 const defaultSubject = `[{{upper .Severity}}] {{.Title}}: {{.Server}}{{if .Service}} / {{.Service}}{{end}}`
 
-const defaultText = `[{{upper .Severity}}] {{.Title}}
+const defaultText = `{{.Icon}} [{{upper .Severity}}] {{.Title}}
 
 Server:    {{.Server}}
 {{- if .Service}}
@@ -89,6 +94,29 @@ Time:      {{.Time}}
 {{- if .URL}}
 
 Open the incident: {{.URL}}{{end}}
+`
+
+const defaultTelegram = `{{.Icon}} <b>{{.Title}}</b>
+<b>{{.Server}}</b>{{if .Service}} › {{.Service}}{{end}}  ·  #{{.Severity}}
+{{- if .What}}
+
+<b>Problem</b>
+{{.What}}{{end}}
+{{- if .Action}}
+
+<b>Action</b>
+{{.Action}}{{end}}
+{{- if .Reason}}
+
+<b>Reason</b>
+<code>{{.Reason}}</code>{{end}}
+{{- if .Rule}}
+
+<b>Rule:</b> {{.Rule}}{{end}}
+
+🕒 {{.Time}}
+{{- if .URL}}
+🔗 <a href="{{.URL}}">Open the incident</a>{{end}}
 `
 
 const defaultHTML = `<!DOCTYPE html>
@@ -129,7 +157,7 @@ func DefaultTemplates() Templates {
 	for k, v := range defaultTitles {
 		titles[k] = v
 	}
-	return Templates{Titles: titles, Subject: defaultSubject, Text: defaultText, HTML: defaultHTML}
+	return Templates{Titles: titles, Subject: defaultSubject, Text: defaultText, HTML: defaultHTML, Telegram: defaultTelegram}
 }
 
 // WithDefaults fills every empty field from the defaults.
@@ -148,6 +176,9 @@ func (t Templates) WithDefaults() Templates {
 	}
 	if strings.TrimSpace(t.HTML) != "" {
 		d.HTML = t.HTML
+	}
+	if strings.TrimSpace(t.Telegram) != "" {
+		d.Telegram = t.Telegram
 	}
 	return d
 }
@@ -176,6 +207,8 @@ func (t Templates) Validate() error {
 		return fmt.Errorf("text template is longer than %d bytes", MaxText)
 	case len(t.HTML) > MaxHTML:
 		return fmt.Errorf("HTML template is longer than %d bytes", MaxHTML)
+	case len(t.Telegram) > MaxText:
+		return fmt.Errorf("Telegram template is longer than %d bytes", MaxText)
 	}
 	for _, ev := range TitleEvents {
 		if _, err := t.WithDefaults().Render(SampleAlert(ev)); err != nil {
@@ -198,9 +231,13 @@ func (t Templates) Render(a Alert) (Rendered, error) {
 		return out, err
 	}
 	out.Text = strings.TrimSpace(out.Text) + "\n"
-	if out.HTML, err = execHTML(t.HTML, d); err != nil {
+	if out.HTML, err = execHTML("HTML", t.HTML, d); err != nil {
 		return out, err
 	}
+	if out.Telegram, err = execHTML("Telegram", t.Telegram, d); err != nil {
+		return out, err
+	}
+	out.Telegram = strings.TrimSpace(out.Telegram)
 	return out, nil
 }
 
@@ -230,14 +267,14 @@ func execText(name, src string, d Data) (string, error) {
 	return b.String(), nil
 }
 
-func execHTML(src string, d Data) (string, error) {
-	tpl, err := htmltemplate.New("html").Funcs(funcs).Option("missingkey=error").Parse(src)
+func execHTML(name, src string, d Data) (string, error) {
+	tpl, err := htmltemplate.New(strings.ToLower(name)).Funcs(funcs).Option("missingkey=error").Parse(src)
 	if err != nil {
-		return "", templateError("HTML", err)
+		return "", templateError(name, err)
 	}
 	var b bytes.Buffer
 	if err := tpl.Execute(&b, d); err != nil {
-		return "", templateError("HTML", err)
+		return "", templateError(name, err)
 	}
 	return b.String(), nil
 }
@@ -247,6 +284,26 @@ func templateError(name string, err error) error {
 	// "template: text:3:12: executing ..." reads better without the package prefix.
 	msg = strings.TrimPrefix(msg, "template: ")
 	return errors.New(name + " template: " + msg)
+}
+
+var severityIcons = map[string]string{"critical": "🔴", "warning": "🟠", "info": "🔵"}
+
+var eventIcons = map[string]string{
+	EventHealSucceeded: "🛠️",
+	EventHealFailed:    "🚨",
+	EventResolved:      "✅",
+	EventTest:          "🧪",
+	EventChannelDown:   "📵",
+}
+
+func icon(event, severity string) string {
+	if i, ok := eventIcons[event]; ok {
+		return i
+	}
+	if i, ok := severityIcons[severity]; ok {
+		return i
+	}
+	return "🔔"
 }
 
 var severityColors = map[string]string{"critical": "#dc2626", "warning": "#d97706", "info": "#2563eb"}
@@ -275,6 +332,7 @@ func data(a Alert, titles map[string]string) Data {
 		at = a.At.UTC().Format("2006-01-02 15:04:05 UTC")
 	}
 	return Data{
+		Icon:  icon(a.Event, sev),
 		Event: a.Event, Title: title, Severity: sev, Server: a.Server, Service: a.Service, Rule: a.Rule,
 		What: a.What, Action: a.Action, Reason: a.Reason, URL: a.IncidentURL, Time: at, Color: color,
 	}

@@ -97,10 +97,7 @@ func QueueNotifications(ctx context.Context, incidentID, incidentEventID int64, 
 	msg := delivery.Render(ctx, alert)
 	for _, r := range alerting.Dedupe(recipients) {
 		ch := byID[r.ChannelID]
-		html := ""
-		if ch.Type == delivery.TypeSMTP {
-			html = msg.HTML
-		}
+		html := delivery.RichBody(ch.Type, msg)
 		key := strconv.FormatInt(incidentEventID, 10) + ":" + r.Key
 		id, err := db.SelectOne[int64](ctx, `insert into notification_deliveries (notification_channel_id, incident_id, incident_event_id,
 			event, recipient, dedupe_key, status, subject, body, html, created_at, updated_at)

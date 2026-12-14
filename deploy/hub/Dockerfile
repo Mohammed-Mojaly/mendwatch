@@ -17,7 +17,7 @@ RUN cd hub && go mod download
 COPY hub/ hub/
 COPY --from=assets /src/hub/public/build hub/public/build
 ARG VERSION=dev
-RUN cd hub && go build -trimpath -ldflags "-s -w" -o /out/app .
+RUN cd hub && go build -trimpath -ldflags "-s -w -X app/internal/buildinfo.Version=$VERSION" -o /out/app .
 
 FROM golang:1.27-alpine AS agent
 ENV CGO_ENABLED=0 GOWORK=off

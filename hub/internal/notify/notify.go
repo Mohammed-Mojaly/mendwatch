@@ -45,5 +45,6 @@ type Message struct {
 	Recipient string
 	Subject   string
 	Text      string
-	HTML      string // email only; empty sends plain text
+	// HTML is the rich body: email HTML, or Telegram's HTML subset. Empty sends Text.
+	HTML string
 }
