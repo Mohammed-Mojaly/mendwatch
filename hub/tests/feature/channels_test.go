@@ -69,3 +69,37 @@ func TestInvalidChannelSettingsAreRejected(t *testing.T) {
 	client.Post("/channels", form).AssertInvalid("smtp")
 	client.AssertDatabaseMissing("notification_channels", db.Values{"name": "Broken"})
 }
+
+// A channel that passed its first test receives every alert until the user
+// narrows it: without a route it would stay silent, and a first-time user
+// may not know routes exist.
+func TestFirstSuccessfulTestRoutesEveryAlertToTheChannel(t *testing.T) {
+	client, _ := signedIn(t)
+	tg := &fakeTelegram{}
+	tg.start(t, client)
+
+	client.Post("/channels", url.Values{
+		"type": {"telegram"}, "name": {"My phone"}, "enabled": {"1"},
+		"telegram[bot_token]": {"123456789:AAEexampleexampleexampleexample123"}, "telegram[chat_id]": {"42"},
+	}).AssertValid()
+	ch, err := model.Query[models.NotificationChannel]().Where("name", "=", "My phone").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseMissing("channel_bindings", db.Values{"notification_channel_id": ch.ID})
+
+	client.Post("/channels/"+itoa(ch.ID)+"/tests", url.Values{}).AssertValid()
+	client.AssertDatabaseHas("channel_bindings", db.Values{"notification_channel_id": ch.ID, "scope_type": "global", "min_severity": "info"})
+
+	// A second test adds nothing, and a route the user removed stays removed.
+	client.Post("/channels/"+itoa(ch.ID)+"/tests", url.Values{}).AssertValid()
+	n, err := db.SelectOne[int64](client.Context(), `select count(*) from channel_bindings where notification_channel_id = ?`, ch.ID)
+	if err != nil || n != 1 {
+		t.Fatalf("bindings = %d (%v), want 1", n, err)
+	}
+	if _, err := db.Exec(client.Context(), `delete from channel_bindings where notification_channel_id = ?`, ch.ID); err != nil {
+		t.Fatal(err)
+	}
+	client.Post("/channels/"+itoa(ch.ID)+"/tests", url.Values{}).AssertValid()
+	client.AssertDatabaseMissing("channel_bindings", db.Values{"notification_channel_id": ch.ID})
+}
