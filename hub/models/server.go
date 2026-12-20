@@ -3,6 +3,7 @@ package models
 import (
 	"time"
 
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 	"go.laravel.com/db"
 )
 
@@ -48,7 +49,10 @@ type Snapshot struct {
 	Load1       float64    `json:"load1"`
 	DiskPercent float64    `json:"disk_percent"`
 	Uptime      uint64     `json:"uptime_seconds"`
+	MemTotal    uint64     `json:"mem_total_bytes"`
 	Disks       []DiskInfo `json:"disks"`
+	// Top is what the agent counted as the heaviest processes in this sample.
+	Top []protocol.ProcessGroup `json:"top,omitempty"`
 }
 
 // DiskInfo is the latest usage of one mount.

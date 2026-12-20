@@ -268,7 +268,7 @@ function ChannelCard({ channel, scopes }: { channel: Channel; scopes: Scopes }) 
                     </div>
                     <p className="mt-0.5 truncate text-xs text-slate-500">
                         {t.dynamic(`ch.type.${channel.type}`, channel.type)}
-                        <span className="mx-1.5 text-slate-300">·</span>
+                        <span className="mx-1.5 text-slate-400">·</span>
                         {channel.type === 'smtp' ? (
                             <span title={`${s.host}:${s.port}`}>{s.from || '—'}</span>
                         ) : (

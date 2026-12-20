@@ -40,6 +40,7 @@ type Data struct {
 	What     string
 	Action   string
 	Reason   string
+	Top      string
 	URL      string
 	Time     string
 	Color    string
@@ -57,6 +58,7 @@ var Variables = []struct{ Name, Description string }{
 	{".What", "What happened, e.g. \"nginx is down\""},
 	{".Action", "What the agent did, e.g. \"restart attempt 1 of 3\""},
 	{".Reason", "Why a repair failed or was skipped"},
+	{".Top", "The heaviest processes when a CPU, memory, swap or load rule fired, one per line (may be empty)"},
 	{".URL", "Link to the incident in the dashboard (may be empty)"},
 	{".Time", "When it happened, UTC"},
 	{".Color", "A colour for the severity (HTML only)"},
@@ -88,6 +90,11 @@ Problem:   {{.What}}{{end}}
 Action:    {{.Action}}{{end}}
 {{- if .Reason}}
 Reason:    {{.Reason}}{{end}}
+{{- if .Top}}
+
+Top processes:
+{{.Top}}
+{{end}}
 {{- if .Rule}}
 Rule:      {{.Rule}}{{end}}
 Time:      {{.Time}}
@@ -110,6 +117,10 @@ const defaultTelegram = `{{.Icon}} <b>{{.Title}}</b>
 
 <b>Reason</b>
 <code>{{.Reason}}</code>{{end}}
+{{- if .Top}}
+
+<b>Top processes</b>
+<code>{{.Top}}</code>{{end}}
 {{- if .Rule}}
 
 <b>Rule:</b> {{.Rule}}{{end}}
@@ -136,6 +147,7 @@ const defaultHTML = `<!DOCTYPE html>
       {{if .What}}<tr><td style="padding:8px 0;color:#71717a;width:110px;vertical-align:top;border-top:1px solid #f4f4f5;">Problem</td><td style="padding:8px 0;border-top:1px solid #f4f4f5;">{{.What}}</td></tr>{{end}}
       {{if .Action}}<tr><td style="padding:8px 0;color:#71717a;vertical-align:top;border-top:1px solid #f4f4f5;">Action</td><td style="padding:8px 0;border-top:1px solid #f4f4f5;">{{.Action}}</td></tr>{{end}}
       {{if .Reason}}<tr><td style="padding:8px 0;color:#71717a;vertical-align:top;border-top:1px solid #f4f4f5;">Reason</td><td style="padding:8px 0;border-top:1px solid #f4f4f5;">{{.Reason}}</td></tr>{{end}}
+      {{if .Top}}<tr><td style="padding:8px 0;color:#71717a;vertical-align:top;border-top:1px solid #f4f4f5;">Top processes</td><td style="padding:8px 0;border-top:1px solid #f4f4f5;white-space:pre-line;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;">{{.Top}}</td></tr>{{end}}
       {{if .Rule}}<tr><td style="padding:8px 0;color:#71717a;vertical-align:top;border-top:1px solid #f4f4f5;">Rule</td><td style="padding:8px 0;border-top:1px solid #f4f4f5;">{{.Rule}}</td></tr>{{end}}
       <tr><td style="padding:8px 0;color:#71717a;vertical-align:top;border-top:1px solid #f4f4f5;">Time</td><td style="padding:8px 0;border-top:1px solid #f4f4f5;">{{.Time}}</td></tr>
     </table>
@@ -334,7 +346,7 @@ func data(a Alert, titles map[string]string) Data {
 	return Data{
 		Icon:  icon(a.Event, sev),
 		Event: a.Event, Title: title, Severity: sev, Server: a.Server, Service: a.Service, Rule: a.Rule,
-		What: a.What, Action: a.Action, Reason: a.Reason, URL: a.IncidentURL, Time: at, Color: color,
+		What: a.What, Action: a.Action, Reason: a.Reason, Top: a.Top, URL: a.IncidentURL, Time: at, Color: color,
 	}
 }
 

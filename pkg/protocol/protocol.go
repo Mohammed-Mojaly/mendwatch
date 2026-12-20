@@ -27,6 +27,7 @@ const (
 	MaxAckIDs       = 1000
 	MaxCustomUnits  = 100
 	MaxString       = 512
+	MaxTopProcesses = 10
 )
 
 // Message types.
@@ -275,6 +276,19 @@ type ServerSample struct {
 	Disks         []DiskSample    `json:"disks,omitempty"`
 	Net           []NetSample     `json:"net,omitempty"`
 	Services      []ServiceSample `json:"services,omitempty"`
+	// Top holds the processes using the most memory and CPU, grouped by
+	// service or by command name, so a high reading can be explained.
+	Top []ProcessGroup `json:"top,omitempty"`
+}
+
+// ProcessGroup is a set of processes counted together: a detected service's
+// process tree, or every other process with the same command name.
+type ProcessGroup struct {
+	Name        string  `json:"name"`
+	ServiceID   string  `json:"service_id,omitempty"`
+	Processes   int     `json:"processes"`
+	CPUPercent  float64 `json:"cpu_percent"`
+	MemoryBytes uint64  `json:"memory_bytes"`
 }
 
 // Metrics is a batch of samples.
@@ -290,8 +304,13 @@ func (m *Metrics) Validate() error {
 		if s.TS.IsZero() {
 			return errors.New("sample without timestamp")
 		}
-		if len(s.Disks) > 64 || len(s.Net) > 64 || len(s.Services) > MaxServices {
+		if len(s.Disks) > 64 || len(s.Net) > 64 || len(s.Services) > MaxServices || len(s.Top) > MaxTopProcesses {
 			return errors.New("sample too large")
+		}
+		for _, g := range s.Top {
+			if g.Name == "" || len(g.Name) > MaxString || len(g.ServiceID) > MaxString {
+				return errors.New("invalid process group")
+			}
 		}
 		for _, svc := range s.Services {
 			if svc.ID == "" || len(svc.ID) > MaxString || !ValidState(svc.State) || len(svc.Extra) > 32 {

@@ -315,7 +315,7 @@ export default function RulesIndex({ rules, affected, scopes }: Props) {
                                                 <ActionCell rule={rule} />
                                             </td>
                                             <td className="text-center text-xs text-slate-600 tabular-nums">
-                                                {n > 0 ? n : <span className="text-slate-300">0</span>}
+                                                {n > 0 ? n : <span className="text-slate-400">0</span>}
                                             </td>
                                             <td
                                                 className="text-xs whitespace-nowrap text-slate-500"

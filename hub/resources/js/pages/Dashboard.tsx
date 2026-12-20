@@ -78,7 +78,7 @@ function Tile({
                 {value}
             </p>
             {sub && <div className="mt-1.5 text-xs text-slate-500">{sub}</div>}
-            <span className="absolute end-4 bottom-4 text-slate-300 opacity-0 transition-opacity group-hover:opacity-100">
+            <span className="absolute end-4 bottom-4 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100">
                 <IconArrowRight size={16} />
             </span>
         </Link>

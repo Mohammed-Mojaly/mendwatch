@@ -307,7 +307,7 @@ export default function GroupsIndex({ groups, servers }: Props) {
                             {t('groups.summary', { n: list.length })}
                             {ungrouped > 0 && (
                                 <>
-                                    <span className="mx-1.5 text-slate-300">·</span>
+                                    <span className="mx-1.5 text-slate-400">·</span>
                                     {t('groups.ungrouped', { n: ungrouped })}
                                 </>
                             )}

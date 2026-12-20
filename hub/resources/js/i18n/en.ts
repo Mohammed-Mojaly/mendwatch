@@ -778,6 +778,19 @@ export const en = {
     'guest.alertText': 'Email and Telegram alerts, routed per server, group or rule.',
     'guest.selfHosted': 'Self-hosted. Your servers, your data.',
     'guest.github': 'GitHub',
+    // heaviest processes
+    'proc.title': 'Top processes',
+    'proc.hint': 'What uses memory and CPU right now, from the sample taken {time}.',
+    'proc.empty': 'No process figures yet. They appear once this server runs agent v0.2.1 or newer.',
+    'proc.cause': 'What was using the server',
+    'proc.causeHint': 'The heaviest processes when the rule fired, {time}. A service counts its whole process tree.',
+    'proc.noneRecorded':
+        'The agent recorded no processes for this alert. Update the agent on this server to v0.2.1 or newer, and the next CPU or memory alert will list what caused it.',
+    'proc.name': 'Process',
+    'proc.count': 'Processes',
+    'proc.memory': 'Memory',
+    'proc.cpu': 'CPU',
+    'proc.service': 'service',
 } as const;
 
 export type TranslationKey = keyof typeof en;

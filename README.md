@@ -27,7 +27,7 @@ restarts them by your rules, and alerts you by email or Telegram. One dashboard 
 - **Fits the server you already have.** aaPanel, HestiaCP, CloudPanel, CyberPanel, Coolify, Dokploy, plain Docker or plain systemd.
 - **Outbound only.** The agent dials the hub over HTTPS; no open ports on your servers, no SSH keys handed over.
 - **Rules where you need them.** Defaults for everything, then narrower rules for a group, one server or one service, each with its own severity and action.
-- **Alerts people read.** Telegram and email messages show severity, server, service, the problem, what was done and a link to the incident.
+- **Alerts that explain themselves.** Telegram and email messages show severity, server, service, the problem, what was done and a link to the incident. When CPU or memory runs high, they also name the processes behind it, grouped by service.
 - **A dashboard built for daily use.** Health at a glance, servers in a table or cards, a tabbed page per server, sortable and filterable lists, a <kbd>Ctrl</kbd> <kbd>K</kbd> command palette, light and dark themes.
 
 <table>

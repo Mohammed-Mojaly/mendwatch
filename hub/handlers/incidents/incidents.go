@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -65,5 +66,10 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Incidents/Show", inertia.Props{"incident": incident, "events": events, "deliveries": deliveries})
+	processes, err := actions.IncidentTop(r, incident.ID, incident.ServerID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Incidents/Show", inertia.Props{"incident": incident, "events": events, "deliveries": deliveries,
+		"processes": processes})
 }

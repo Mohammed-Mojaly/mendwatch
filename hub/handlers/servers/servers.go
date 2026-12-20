@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 	"github.com/Mohammed-Mojaly/mendwatch/pkg/rules"
 
 	"app/actions"
@@ -138,8 +139,17 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	var groupsNow []protocol.ProcessGroup
+	if srv.Latest != nil {
+		groupsNow = srv.Latest.V.Top
+	}
+	top, err := actions.TopProcesses(r, srv.ID, groupsNow)
+	if err != nil {
+		return web.Fail(err)
+	}
 	gw := services.From(r).Gateway
 	return inertia.Render("Servers/Show", inertia.Props{
+		"top_processes":   top,
 		"server":          srv,
 		"connected":       gw != nil && gw.IsConnected(srv.ID),
 		"services":        svcs,

@@ -100,7 +100,7 @@ func IngestMetrics(ctx context.Context, serverID int64, m protocol.Metrics) erro
 
 	disk, _, _ := diskSummary(latest.Disks)
 	snap := models.Snapshot{At: latest.TS, CPUPercent: latest.CPUPercent, MemPercent: latest.MemPercent, SwapPercent: latest.SwapPercent,
-		Load1: latest.Load1, DiskPercent: disk, Uptime: latest.UptimeSeconds}
+		Load1: latest.Load1, DiskPercent: disk, Uptime: latest.UptimeSeconds, MemTotal: latest.MemTotalBytes, Top: latest.Top}
 	for _, d := range latest.Disks {
 		snap.Disks = append(snap.Disks, models.DiskInfo{Mount: d.Mount, Percent: d.Percent, Total: d.TotalBytes, Used: d.UsedBytes})
 	}

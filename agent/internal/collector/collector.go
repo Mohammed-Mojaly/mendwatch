@@ -4,9 +4,11 @@ package collector
 
 import (
 	"bufio"
+	"cmp"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -45,7 +47,16 @@ type Collector struct {
 	prevDisk map[string]ioCounters
 	prevNet  map[string]ioCounters
 	prevSvc  map[string]svcCounter
+	prevProc map[int]procCounter
 }
+
+type procCounter struct {
+	comm  string
+	ticks uint64
+}
+
+// topEach is how many groups are kept by memory and how many more by CPU.
+const topEach = protocol.MaxTopProcesses / 2
 
 type cpuTimes struct{ total, idle uint64 }
 
@@ -120,7 +131,9 @@ func (c *Collector) Sample(now time.Time, svcs []ServiceProc) protocol.ServerSam
 	}
 	c.prevNet = netIO
 
-	s.Services = c.services(svcs, first, dt)
+	procs, _ := c.FS.Processes()
+	s.Services = c.services(procs, svcs, first, dt)
+	s.Top = c.top(procs, svcs, first, dt)
 	c.prevAt = now
 	return s
 }
@@ -371,18 +384,11 @@ func dockerBridge(name string) bool {
 	return true
 }
 
-func (c *Collector) services(svcs []ServiceProc, first bool, dt float64) []protocol.ServiceSample {
+func (c *Collector) services(procs map[int]procfs.Proc, svcs []ServiceProc, first bool, dt float64) []protocol.ServiceSample {
 	next := map[string]svcCounter{}
 	defer func() { c.prevSvc = next }()
 	if len(svcs) == 0 {
 		return nil
-	}
-	var procs map[int]procfs.Proc
-	for _, s := range svcs {
-		if s.PID > 0 {
-			procs, _ = c.FS.Processes()
-			break
-		}
 	}
 	out := make([]protocol.ServiceSample, 0, len(svcs))
 	for _, s := range svcs {
@@ -402,6 +408,73 @@ func (c *Collector) services(svcs []ServiceProc, first bool, dt float64) []proto
 		out = append(out, ss)
 	}
 	return out
+}
+
+// top groups every process by the service whose tree it belongs to, or else
+// by command name, and keeps the groups using the most memory and the most CPU.
+func (c *Collector) top(procs map[int]procfs.Proc, svcs []ServiceProc, first bool, dt float64) []protocol.ProcessGroup {
+	next := make(map[int]procCounter, len(procs))
+	defer func() { c.prevProc = next }()
+	owner := map[int]string{}
+	for _, s := range svcs {
+		if s.PID > 0 {
+			for _, pid := range procfs.Tree(procs, s.PID) {
+				if _, taken := owner[pid]; !taken {
+					owner[pid] = s.ID
+				}
+			}
+		}
+	}
+	groups := map[string]*protocol.ProcessGroup{}
+	for pid, p := range procs {
+		next[pid] = procCounter{comm: p.Comm, ticks: p.CPUTicks}
+		name, svc := commandName(p.Comm), owner[pid]
+		key := "c:" + name
+		if svc != "" {
+			name, key = svc, "s:"+svc
+		}
+		g := groups[key]
+		if g == nil {
+			g = &protocol.ProcessGroup{Name: name, ServiceID: svc}
+			groups[key] = g
+		}
+		g.Processes++
+		g.MemoryBytes += p.RSSPages * c.PageSize
+		if prev, ok := c.prevProc[pid]; ok && !first && prev.comm == p.Comm && p.CPUTicks >= prev.ticks {
+			g.CPUPercent += float64(p.CPUTicks-prev.ticks) / userHZ / dt * 100
+		}
+	}
+	all := make([]protocol.ProcessGroup, 0, len(groups))
+	for _, g := range groups {
+		g.CPUPercent = round(g.CPUPercent)
+		all = append(all, *g)
+	}
+	byMem := func(a, b protocol.ProcessGroup) int {
+		if a.MemoryBytes != b.MemoryBytes {
+			return cmp.Compare(b.MemoryBytes, a.MemoryBytes)
+		}
+		return strings.Compare(a.Name, b.Name)
+	}
+	slices.SortFunc(all, byMem)
+	n := min(topEach, len(all))
+	out, rest := slices.Clone(all[:n]), slices.Clone(all[n:])
+	slices.SortFunc(rest, func(a, b protocol.ProcessGroup) int { return cmp.Compare(b.CPUPercent, a.CPUPercent) })
+	for _, g := range rest {
+		if len(out) >= protocol.MaxTopProcesses || g.CPUPercent <= 0 {
+			break
+		}
+		out = append(out, g)
+	}
+	slices.SortFunc(out, byMem)
+	return out
+}
+
+// commandName folds kernel threads such as "kworker/3:1" into one name.
+func commandName(comm string) string {
+	if name, _, ok := strings.Cut(comm, "/"); ok && name != "" {
+		return name
+	}
+	return comm
 }
 
 func rate(cur, prev uint64, dt float64) float64 {

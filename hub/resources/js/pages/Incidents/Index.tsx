@@ -184,13 +184,13 @@ export default function IncidentsIndex({ incidents, filters, servers }: Props) {
                                                     </span>
                                                     {i.service_key && (
                                                         <>
-                                                            <span className="text-slate-300">·</span>
+                                                            <span className="text-slate-400">·</span>
                                                             <span className="truncate font-mono">{i.service_key}</span>
                                                         </>
                                                     )}
                                                     {(i.rule_name || i.kind === 'offline') && (
                                                         <>
-                                                            <span className="text-slate-300">·</span>
+                                                            <span className="text-slate-400">·</span>
                                                             <span className="truncate">
                                                                 {i.kind === 'offline'
                                                                     ? t('incidents.offline')
@@ -246,7 +246,7 @@ export default function IncidentsIndex({ incidents, filters, servers }: Props) {
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="pe-3! text-slate-300 group-hover:text-slate-500">
+                                            <td className="pe-3! text-slate-400 group-hover:text-slate-500">
                                                 <IconChevron size={16} />
                                             </td>
                                         </tr>

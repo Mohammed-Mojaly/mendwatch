@@ -21,6 +21,7 @@ import {
     IconWrench,
 } from '@/components/icons';
 import { MetricsPanel } from '@/components/MetricsPanel';
+import { ProcessList } from '@/components/ProcessList';
 import {
     Alert,
     Badge,
@@ -44,7 +45,7 @@ import {
 import { type Translate, useT } from '@/i18n';
 import { formatBytes, formatDateTime, formatNumber, formatRelative, formatSeconds } from '@/lib/format';
 import { describeAction, describeCondition, describeTarget } from '@/lib/rules';
-import type { AgentCommand, Incident, RuleDefinition, Server, ServerGroup, Service } from '@/types';
+import type { AgentCommand, Incident, RuleDefinition, Server, ServerGroup, Service, TopProcess } from '@/types';
 
 interface EffectiveChannel {
     binding_id: number;
@@ -82,6 +83,7 @@ interface Props {
     groups: ServerGroup[] | null;
     rule_refs: RuleRef[] | null;
     channel_options: ChannelOption[] | null;
+    top_processes: TopProcess[] | null;
 }
 
 const TABS = ['overview', 'services', 'metrics', 'incidents', 'rules', 'alerts', 'activity', 'settings'] as const;
@@ -176,17 +178,17 @@ function Hero({
                                 <Dot tone={tone} pulse={server.status === 'offline'} />
                                 {t.dynamic(`status.${server.status}`, server.status)}
                             </span>
-                            <span className="text-slate-300">•</span>
+                            <span className="text-slate-400">•</span>
                             <span>{connected ? t('server.connected') : t('server.disconnected')}</span>
                             {server.hostname && (
                                 <>
-                                    <span className="text-slate-300">•</span>
+                                    <span className="text-slate-400">•</span>
                                     <span className="font-mono text-xs">{server.hostname}</span>
                                 </>
                             )}
                             {server.os_pretty && (
                                 <>
-                                    <span className="text-slate-300">•</span>
+                                    <span className="text-slate-400">•</span>
                                     <span>{server.os_pretty}</span>
                                 </>
                             )}
@@ -278,11 +280,13 @@ function Overview({
     server,
     services,
     incidents,
+    top,
     onTab,
 }: {
     server: Server;
     services: Service[];
     incidents: Incident[];
+    top: TopProcess[];
     onTab: (tab: Tab) => void;
 }) {
     const t = useT();
@@ -337,6 +341,18 @@ function Overview({
                                 </li>
                             ))}
                         </ul>
+                    )}
+                </Card>
+
+                <Card
+                    title={t('proc.title')}
+                    description={snap ? t('proc.hint', { time: formatRelative(snap.at) }) : undefined}
+                    padded={false}
+                >
+                    {top.length === 0 ? (
+                        <p className="px-5 py-4 text-sm text-slate-500">{t('proc.empty')}</p>
+                    ) : (
+                        <ProcessList items={top} serverId={server.id} memTotal={snap?.mem_total_bytes} />
                     )}
                 </Card>
 
@@ -1273,6 +1289,7 @@ export default function ServerShow({
     groups,
     rule_refs,
     channel_options,
+    top_processes,
 }: Props) {
     const t = useT();
     usePoll(10000);
@@ -1310,7 +1327,15 @@ export default function ServerShow({
             <Hero server={server} connected={connected} services={svcs} openIncidents={openIncidents} onTab={setTab} />
             <Tabs tabs={tabs} value={tab} onChange={setTab} className="mb-6" />
             <div key={tab} className="animate-fade-in">
-                {tab === 'overview' && <Overview server={server} services={svcs} incidents={incs} onTab={setTab} />}
+                {tab === 'overview' && (
+                    <Overview
+                        server={server}
+                        services={svcs}
+                        incidents={incs}
+                        top={top_processes ?? []}
+                        onTab={setTab}
+                    />
+                )}
                 {tab === 'services' && <ServicesTab server={server} services={svcs} onChart={showChart} />}
                 {tab === 'metrics' && (
                     <MetricsPanel

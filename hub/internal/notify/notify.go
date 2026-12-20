@@ -36,6 +36,7 @@ type Alert struct {
 	What        string // e.g. "nginx is down"
 	Action      string // e.g. "restart attempt 2 of 3"
 	Reason      string
+	Top         string // the heaviest processes, one per line
 	IncidentURL string
 	At          time.Time
 }

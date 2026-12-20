@@ -103,8 +103,9 @@ type Healer struct {
 	byID     map[string]detector.Service
 	subjects map[string]*subject
 	actions  map[string][]time.Time
-	pids     map[string]int    // main PID of each service in the last observation
-	states   map[string]string // state of each service in the last observation
+	pids     map[string]int          // main PID of each service in the last observation
+	states   map[string]string       // state of each service in the last observation
+	top      []protocol.ProcessGroup // heaviest processes in the last server sample
 
 	restartBase map[string]int         // last NRestarts seen per service
 	restartLog  map[string][]time.Time // when systemd restarted it, last hour
@@ -179,6 +180,10 @@ func (h *Healer) Step(ctx context.Context, obs Observation) {
 	defer h.mu.Unlock()
 	now := h.Clock.Now()
 	h.pids, h.states = map[string]int{}, map[string]string{}
+	h.top = nil
+	if obs.Server != nil {
+		h.top = obs.Server.Top
+	}
 	for id, r := range obs.Health {
 		h.pids[id], h.states[id] = r.PID, r.State
 	}
@@ -294,7 +299,11 @@ func (h *Healer) advance(ctx context.Context, now time.Time, r rules.Rule, key, 
 }
 
 func (h *Healer) fire(ctx context.Context, now time.Time, r rules.Rule, st *subject, svcID, observed string) {
-	h.emit(protocol.Event{Kind: protocol.EventRuleFired, Severity: r.Severity, Observed: observed, Action: r.Then}, r, svcID)
+	ev := protocol.Event{Kind: protocol.EventRuleFired, Severity: r.Severity, Observed: observed, Action: r.Then}
+	if svcID == "" && explainedByProcesses(r.When.Metric) && len(h.top) > 0 {
+		ev.Context = map[string]any{"top": slices.Clone(h.top)}
+	}
+	h.emit(ev, r, svcID)
 	h.Log.Info("rule fired", "rule", r.Name, "service", svcID, "observed", observed)
 	st.phase = phaseFiring
 	st.unresolved = false // this cycle's own outcome resolves the incident
@@ -752,6 +761,16 @@ func evalServer(c rules.Condition, s *protocol.ServerSample) (holds bool, observ
 		return false, "", false
 	}
 	return c.HoldsNum(v), num(v), true
+}
+
+// explainedByProcesses reports whether the processes running at the time
+// answer "what caused this" for a server metric.
+func explainedByProcesses(metric string) bool {
+	switch metric {
+	case rules.MetricServerCPU, rules.MetricServerMemory, rules.MetricServerSwap, rules.MetricServerLoad1:
+		return true
+	}
+	return false
 }
 
 func num(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }

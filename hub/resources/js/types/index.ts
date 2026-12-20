@@ -65,7 +65,24 @@ export interface Snapshot {
     load1: number;
     disk_percent: number;
     uptime_seconds: number;
+    mem_total_bytes?: number;
     disks: DiskInfo[] | null;
+}
+
+/** A service's process tree, or every other process with one command name. */
+export interface TopProcess {
+    name: string;
+    service_id: number | null;
+    processes: number;
+    cpu_percent: number;
+    memory_bytes: number;
+}
+
+/** The heaviest processes the agent saw when an incident's rule fired. */
+export interface IncidentProcesses {
+    at: string;
+    metric: string;
+    items: TopProcess[];
 }
 
 /** online, offline or unknown. */

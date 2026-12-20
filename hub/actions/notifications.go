@@ -80,6 +80,10 @@ func QueueNotifications(ctx context.Context, incidentID, incidentEventID int64, 
 	if err != nil {
 		return err
 	}
+	top, err := IncidentTop(ctx, inc.ID, inc.ServerID)
+	if err != nil {
+		return err
+	}
 	alert := notify.Alert{
 		Event:       event,
 		Severity:    inc.Severity,
@@ -88,6 +92,7 @@ func QueueNotifications(ctx context.Context, incidentID, incidentEventID int64, 
 		Rule:        inc.RuleName,
 		What:        inc.Summary,
 		Action:      healAction(inc.Incident),
+		Top:         topLines(top),
 		IncidentURL: IncidentURL(settings, inc.ID),
 		At:          date.Now(ctx),
 	}

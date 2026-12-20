@@ -415,7 +415,7 @@ export default function ServersIndex({ servers, groups, filters, stats }: Props)
                                                         <Badge tone="red">{st.open_incidents}</Badge>
                                                     </Link>
                                                 ) : (
-                                                    <span className="text-slate-300">0</span>
+                                                    <span className="text-slate-400">0</span>
                                                 )}
                                             </td>
                                             <td

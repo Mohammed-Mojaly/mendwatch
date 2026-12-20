@@ -57,7 +57,7 @@ function subjectHref(e: AuditEntry): string | null {
 
 function Details({ details }: { details: Record<string, unknown> | null }) {
     if (!details || Object.keys(details).length === 0) {
-        return <span className="text-slate-300">—</span>;
+        return <span className="text-slate-400">—</span>;
     }
     const scalars = Object.entries(details).filter(([, v]) => v === null || typeof v !== 'object');
     const text = JSON.stringify(details);
@@ -71,7 +71,7 @@ function Details({ details }: { details: Record<string, unknown> | null }) {
                             className="inline-flex max-w-full items-center rounded bg-slate-50 px-1.5 py-0.5 text-[11px] ring-1 ring-slate-200 ring-inset"
                         >
                             <span className="text-slate-400">{k}</span>
-                            <span className="mx-1 text-slate-300">=</span>
+                            <span className="mx-1 text-slate-400">=</span>
                             <span className="truncate font-mono text-slate-700">{String(v)}</span>
                         </span>
                     ))
@@ -212,7 +212,7 @@ export default function AuditIndex({ entries, filters }: Props) {
                                             </td>
                                             <td className="font-mono text-xs whitespace-nowrap text-slate-600">
                                                 {!subject ? (
-                                                    <span className="text-slate-300">—</span>
+                                                    <span className="text-slate-400">—</span>
                                                 ) : href ? (
                                                     <Link href={href} className="hover:text-brand-700 hover:underline">
                                                         {subject}

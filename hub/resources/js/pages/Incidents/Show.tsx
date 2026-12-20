@@ -26,9 +26,10 @@ import {
     type Tone,
 } from '@/components/ui';
 import { useT } from '@/i18n';
+import { PROCESS_METRICS, ProcessList, sortsByCpu } from '@/components/ProcessList';
 import { ChannelTypeIcon } from '@/lib/channel';
 import { formatDateTime, formatRelative, formatSeconds, secondsBetween } from '@/lib/format';
-import type { Incident, IncidentEvent } from '@/types';
+import type { Incident, IncidentEvent, IncidentProcesses } from '@/types';
 
 interface Delivery {
     id: number;
@@ -49,6 +50,7 @@ interface Props {
     incident: Incident;
     events: IncidentEvent[] | null;
     deliveries: Delivery[] | null;
+    processes: IncidentProcesses | null;
 }
 
 type IconC = ComponentType<{ size?: number }>;
@@ -100,7 +102,7 @@ function EventData({ data }: { data: Record<string, unknown> | null }) {
                     className="inline-flex max-w-full items-center rounded-md bg-slate-50 px-1.5 py-0.5 text-[11px] ring-1 ring-slate-200 ring-inset"
                 >
                     <span className="text-slate-400">{k}</span>
-                    <span className="mx-1 text-slate-300">=</span>
+                    <span className="mx-1 text-slate-400">=</span>
                     <span className="truncate font-mono text-slate-700">
                         {Array.isArray(v) ? v.join(',') : String(v)}
                     </span>
@@ -137,7 +139,7 @@ function healTone(state: string): Tone {
     return state === 'failed' ? 'red' : state === 'recovered' ? 'green' : 'blue';
 }
 
-export default function IncidentShow({ incident, events, deliveries }: Props) {
+export default function IncidentShow({ incident, events, deliveries, processes }: Props) {
     const t = useT();
     const open = incident.status === 'open';
     const { start, stop, polling } = usePoll(10000, {}, { autoStart: open });
@@ -155,6 +157,8 @@ export default function IncidentShow({ incident, events, deliveries }: Props) {
     const duration = formatSeconds(secondsBetween(opened, incident.resolved_at));
     const delivered = sent.filter((d) => d.status === 'sent').length;
     const sevTone = severityTone(incident.severity);
+    const metric = list.map((e) => e.data?.metric).find((m): m is string => typeof m === 'string');
+    const explainable = metric !== undefined && PROCESS_METRICS.includes(metric);
 
     return (
         <>
@@ -206,6 +210,27 @@ export default function IncidentShow({ incident, events, deliveries }: Props) {
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="min-w-0 space-y-6 lg:col-span-2">
+                    {processes && processes.items.length > 0 ? (
+                        <Card
+                            title={t('proc.cause')}
+                            description={t('proc.causeHint', { time: formatDateTime(processes.at) })}
+                            padded={false}
+                        >
+                            <ProcessList
+                                items={processes.items}
+                                serverId={incident.server_id}
+                                memTotal={incident.server?.latest?.mem_total_bytes}
+                                byCpu={sortsByCpu(processes.metric)}
+                            />
+                        </Card>
+                    ) : (
+                        explainable && (
+                            <Card title={t('proc.cause')}>
+                                <p className="text-sm text-slate-500">{t('proc.noneRecorded')}</p>
+                            </Card>
+                        )
+                    )}
+
                     <Card title={t('incidents.timeline')}>
                         {list.length === 0 ? (
                             <p className="text-sm text-slate-500">{t('incidents.noEvents')}</p>

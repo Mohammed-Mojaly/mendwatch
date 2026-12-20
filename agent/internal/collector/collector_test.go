@@ -4,11 +4,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/procfs"
+	"github.com/Mohammed-Mojaly/mendwatch/pkg/protocol"
 )
 
 const mounts = `sysfs /sys sysfs rw,nosuid 0 0
@@ -159,5 +161,73 @@ func TestRealSystem(t *testing.T) {
 	}
 	if s.Services[0].MemoryBytes == 0 {
 		t.Fatal("own RSS is zero")
+	}
+}
+
+func TestTopGroupsProcessesByServiceAndCommand(t *testing.T) {
+	fx := procfs.Fixture{Root: t.TempDir()}
+	write(t, fx, map[string]string{"/proc/stat": "cpu  100 0 100 700 100 0 0 0 0 0\n", "/proc/meminfo": "MemTotal: 1000 kB\n"})
+	procs := []struct {
+		pid, ppid  int
+		comm       string
+		ticks, rss uint64
+	}{
+		{1, 0, "systemd", 10, 5},
+		{100, 1, "php-fpm", 100, 10}, // the php service: master and two workers
+		{101, 100, "php-fpm", 100, 300},
+		{102, 100, "php-fpm", 100, 300},
+		{200, 1, "java", 1000, 900}, // not a detected service
+		{300, 1, "stress", 0, 1},
+		{301, 1, "stress", 0, 1},
+		{400, 2, "kworker/0:1", 5, 0},
+		{401, 2, "kworker/1:2", 5, 0},
+	}
+	for _, p := range procs {
+		if err := fx.AddProc(p.pid, p.ppid, p.comm, p.ticks, p.rss, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := New(fx.Root)
+	c.PageSize = 1000
+	c.Statfs = func(string) (Usage, error) { return Usage{}, errors.New("none") }
+	svcs := []ServiceProc{{ID: "php-fpm-8.3", PID: 100}}
+	t0 := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+
+	s := c.Sample(t0, svcs)
+	if len(s.Top) == 0 || s.Top[0].Name != "java" || s.Top[0].MemoryBytes != 900_000 || s.Top[0].CPUPercent != 0 {
+		t.Fatalf("first top %+v", s.Top)
+	}
+	php := s.Top[1]
+	if php.Name != "php-fpm-8.3" || php.ServiceID != "php-fpm-8.3" || php.Processes != 3 || php.MemoryBytes != 610_000 {
+		t.Errorf("service group %+v", php)
+	}
+
+	// Ten seconds later the two stress processes used 15 s of CPU between them.
+	for _, pid := range []int{300, 301} {
+		if err := os.RemoveAll(filepath.Join(fx.Root, "proc", strconv.Itoa(pid))); err != nil {
+			t.Fatal(err)
+		}
+		if err := fx.AddProc(pid, 1, "stress", 750, 1, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s = c.Sample(t0.Add(10*time.Second), svcs)
+	var stress, kworker *protocol.ProcessGroup
+	for i := range s.Top {
+		switch s.Top[i].Name {
+		case "stress":
+			stress = &s.Top[i]
+		case "kworker":
+			kworker = &s.Top[i]
+		}
+	}
+	if stress == nil || stress.Processes != 2 || stress.CPUPercent != 150 {
+		t.Errorf("stress %+v in %+v", stress, s.Top)
+	}
+	if kworker == nil || kworker.Processes != 2 {
+		t.Errorf("kernel threads not folded: %+v", s.Top)
+	}
+	if len(s.Top) > protocol.MaxTopProcesses {
+		t.Errorf("too many groups: %d", len(s.Top))
 	}
 }

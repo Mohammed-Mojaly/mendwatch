@@ -449,7 +449,7 @@ export default function TemplatesEdit({ templates, defaults, events, variables }
                                 <TelegramPreview html={preview.telegram ?? ''} botName={botName} />
                             )}
                             {preview && tab === 'text' && (
-                                <pre className="max-h-[560px] overflow-auto rounded-lg bg-slate-900 p-4 font-mono text-xs leading-5 whitespace-pre-wrap text-slate-100">
+                                <pre className="theme-fixed max-h-[560px] overflow-auto rounded-lg bg-slate-900 p-4 font-mono text-xs leading-5 whitespace-pre-wrap text-slate-100">
                                     {preview.text}
                                 </pre>
                             )}

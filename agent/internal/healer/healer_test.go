@@ -501,7 +501,8 @@ func TestServerRules(t *testing.T) {
 	f.run.Set(runner.Result{}, "restart", "a:php-fpm-82")
 	f.run.Set(runner.Result{}, "restart", "a:php-fpm-74")
 
-	obs := Observation{Server: &protocol.ServerSample{MemPercent: 97, Disks: []protocol.DiskSample{{Mount: "/", Percent: 90}, {Mount: "/var", Percent: 50}}}}
+	top := []protocol.ProcessGroup{{Name: "a:php-fpm-82", ServiceID: "a:php-fpm-82", Processes: 40, MemoryBytes: 3 << 30}}
+	obs := Observation{Server: &protocol.ServerSample{MemPercent: 97, Disks: []protocol.DiskSample{{Mount: "/", Percent: 90}, {Mount: "/var", Percent: 50}}, Top: top}}
 	f.at(0, obs)
 	if f.run.Count("restart", "a:php-fpm-82") != 1 || f.run.Count("restart", "a:php-fpm-74") != 1 || f.restarts() != 0 {
 		t.Fatalf("calls %v", f.run.Calls())
@@ -514,6 +515,18 @@ func TestServerRules(t *testing.T) {
 	}
 	if len(diskEvents) != 1 || diskEvents[0].RuleID != "disk-any" || diskEvents[0].Observed != "/ 90%" {
 		t.Fatalf("disk events %+v", diskEvents)
+	}
+	if diskEvents[0].Context != nil {
+		t.Errorf("disk alert carries processes: %+v", diskEvents[0].Context)
+	}
+	// The memory alert says which processes were using the memory.
+	for _, e := range f.sink.events {
+		if e.Kind == protocol.EventRuleFired && e.RuleID == "mem" {
+			got, _ := e.Context["top"].([]protocol.ProcessGroup)
+			if len(got) != 1 || got[0].Name != "a:php-fpm-82" {
+				t.Errorf("memory alert context %+v", e.Context)
+			}
+		}
 	}
 	obs.Server.MemPercent = 60
 	f.at(5*time.Second, obs)
