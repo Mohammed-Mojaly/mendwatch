@@ -95,6 +95,7 @@ func ticks() []laravel.Tick {
 		{Name: "detect-offline", Every: 5 * time.Second, When: server, Run: actions.DetectOffline},
 		{Name: "sync-policies", Every: 3 * time.Second, When: server, Run: actions.SyncPolicies},
 		{Name: "maintain-metrics", Every: time.Minute, Immediately: true, When: server, Run: actions.MaintainMetrics},
+		{Name: "security-scan", Every: 20 * time.Second, When: server, Run: actions.SecurityScan},
 		{Name: "prune-data", Every: time.Hour, Immediately: true, When: server, Run: actions.PruneData},
 	}
 }
@@ -108,10 +109,12 @@ type jumpServer struct {
 
 func share(r *web.Request) (inertia.Props, error) {
 	var user any
-	var openIncidents int64
+	var openIncidents, criticalSecurity int64
 	if u := models.CurrentUser(r); u != nil {
 		user = map[string]any{"id": u.ID, "name": u.Name, "email": u.Email}
 		openIncidents, _ = db.SelectOne[int64](r, `select count(*) from incidents where status = 'open'`)
+		criticalSecurity, _ = db.SelectOne[int64](r, `select count(distinct (target_id, ecosystem, package)) from security_findings
+			where level = 'critical' and not ignored`)
 	}
 	return inertia.Props{
 		"name":           config.From(r).App.Name,
@@ -120,6 +123,8 @@ func share(r *web.Request) (inertia.Props, error) {
 		"version":        buildinfo.Version,
 		"repository":     buildinfo.Repository,
 		"open_incidents": openIncidents,
+		// Installed packages with a critical problem.
+		"security_critical": criticalSecurity,
 		// The quick-jump palette loads these only when it opens.
 		"jump_servers": inertia.Optional(func(ctx context.Context) ([]jumpServer, error) {
 			if models.CurrentUser(r) == nil {

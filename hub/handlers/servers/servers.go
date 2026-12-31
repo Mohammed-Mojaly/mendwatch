@@ -147,8 +147,13 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	security, err := actions.ServerSecurity(r, srv.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 	gw := services.From(r).Gateway
 	return inertia.Render("Servers/Show", inertia.Props{
+		"security":        security,
 		"top_processes":   top,
 		"server":          srv,
 		"connected":       gw != nil && gw.IsConnected(srv.ID),

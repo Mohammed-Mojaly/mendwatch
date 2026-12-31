@@ -28,6 +28,8 @@ const (
 	MaxCustomUnits  = 100
 	MaxString       = 512
 	MaxTopProcesses = 10
+	MaxTargets      = 500
+	MaxComponents   = 8000 // per target
 )
 
 // Message types.
@@ -40,6 +42,7 @@ const (
 	TypePolicy       = "policy"
 	TypeCommand      = "command"
 	TypeAck          = "ack"
+	TypeComponents   = "components"
 )
 
 // Accepts reports whether a peer speaking version v can be served.
@@ -209,6 +212,82 @@ func validateServices(services []Service) error {
 			return fmt.Errorf("duplicate service id %q", s.ID)
 		}
 		seen[s.ID] = true
+	}
+	return nil
+}
+
+// Component target kinds.
+const (
+	TargetSystem   = "system"   // the distribution and its packages
+	TargetSoftware = "software" // one program installed outside the distribution
+	TargetApp      = "app"      // a project's libraries
+)
+
+// Component ecosystems that are not a public package registry of their own.
+const (
+	EcosystemOS       = "os"       // the distribution release itself, e.g. ubuntu 24.04
+	EcosystemSoftware = "software" // an upstream program, e.g. php 8.3.30
+)
+
+// Component is one installed piece of software with its version. Only public
+// names are reported: private packages stay on the server.
+type Component struct {
+	Ecosystem string `json:"e"`
+	Name      string `json:"n"`
+	Version   string `json:"v"`
+}
+
+// ComponentTarget is one place software is installed in.
+type ComponentTarget struct {
+	Key        string      `json:"key"`
+	Kind       string      `json:"kind"`
+	Name       string      `json:"name"`
+	Path       string      `json:"path,omitempty"`
+	Components []Component `json:"components"`
+}
+
+// Components reports installed software. A large report is split over several
+// messages: each carries some targets in full, and Keys always names every
+// target of the server so the hub can drop the ones that are gone.
+type Components struct {
+	Keys    []string          `json:"keys"`
+	Targets []ComponentTarget `json:"targets"`
+}
+
+func (c *Components) Validate() error {
+	if len(c.Keys) > MaxTargets || len(c.Targets) > MaxTargets {
+		return errors.New("too many component targets")
+	}
+	known := make(map[string]bool, len(c.Keys))
+	for _, k := range c.Keys {
+		if k == "" || len(k) > MaxString {
+			return errors.New("invalid component target key")
+		}
+		known[k] = true
+	}
+	for _, t := range c.Targets {
+		if !known[t.Key] {
+			return errors.New("component target missing from keys")
+		}
+		switch t.Kind {
+		case TargetSystem, TargetSoftware, TargetApp:
+		default:
+			return fmt.Errorf("unknown component target kind %q", t.Kind)
+		}
+		if t.Name == "" || len(t.Components) > MaxComponents {
+			return errors.New("invalid component target")
+		}
+		if err := boundedStrings(t.Name, t.Path); err != nil {
+			return err
+		}
+		for _, p := range t.Components {
+			if p.Ecosystem == "" || p.Name == "" || p.Version == "" {
+				return errors.New("component without ecosystem, name or version")
+			}
+			if err := boundedStrings(p.Ecosystem, p.Name, p.Version); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

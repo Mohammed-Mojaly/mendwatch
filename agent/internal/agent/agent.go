@@ -27,6 +27,13 @@ type Publisher interface {
 	PublishMetrics(s protocol.ServerSample)
 	PublishState(s protocol.ServiceState)
 	PublishInventory(svcs []protocol.Service)
+	PublishComponents(targets []protocol.ComponentTarget)
+}
+
+// SoftwareScanner lists installed software for the hub's security checks.
+type SoftwareScanner interface {
+	// Scan returns every target, or changed=false when nothing did since the last call.
+	Scan(ctx context.Context) (targets []protocol.ComponentTarget, changed bool)
 }
 
 // PolicySaver persists a policy changed locally (set_maintenance).
@@ -46,6 +53,7 @@ type Agent struct {
 	Collector   *collector.Collector
 	Publisher   Publisher
 	Policies    PolicySaver
+	Software    SoftwareScanner // nil: no software inventory
 	Log         *slog.Logger
 	Version     string
 
@@ -55,6 +63,8 @@ type Agent struct {
 	// QuickRescan follows a service coming up (its sockets exist only now) or
 	// turning degraded (its probes may be stale).
 	QuickRescan time.Duration
+	// SoftwareInterval is how often installed software is checked for changes.
+	SoftwareInterval time.Duration
 
 	mu        sync.Mutex
 	services  []detector.Service
@@ -92,6 +102,9 @@ func (a *Agent) setup() {
 		}
 		if a.QuickRescan <= 0 {
 			a.QuickRescan = 15 * time.Second
+		}
+		if a.SoftwareInterval <= 0 {
+			a.SoftwareInterval = 5 * time.Minute
 		}
 		a.states = map[string]string{}
 		a.policies = make(chan protocol.Policy, 1)
@@ -156,6 +169,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	a.osInfo = sysinfo.OS(ctx, procfs.FS{Root: a.Root}, a.Runner)
 	a.mu.Unlock()
 	a.rescan(ctx)
+	if a.Software != nil && a.Publisher != nil {
+		go a.watchSoftware(ctx) // reads many files: never in the way of health checks
+	}
 
 	now := time.Now()
 	nextCheck, nextRescan := now, now.Add(a.RescanInterval)
@@ -201,6 +217,23 @@ func (a *Agent) Run(ctx context.Context) error {
 			}
 		}
 		nextCheck = now.Add(a.CheckInterval)
+	}
+}
+
+func (a *Agent) watchSoftware(ctx context.Context) {
+	timer := time.NewTimer(0)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		}
+		if targets, changed := a.Software.Scan(ctx); changed && ctx.Err() == nil {
+			a.Log.Info("software inventory", "targets", len(targets))
+			a.Publisher.PublishComponents(targets)
+		}
+		timer.Reset(a.SoftwareInterval)
 	}
 }
 

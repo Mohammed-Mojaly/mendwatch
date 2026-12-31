@@ -19,6 +19,7 @@ type SettingsInput struct {
 	MinuteDays     int    `json:"retention_minute_days"`
 	HourDays       int    `json:"retention_hour_days"`
 	AllowInsecure  bool   `json:"allow_insecure_agents"`
+	SecurityScan   bool   `json:"security_scan"`
 }
 
 func (f *SettingsInput) Rules() validation.Rules {
@@ -45,8 +46,11 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	s := actions.Settings{HubURL: strings.TrimRight(form.HubURL, "/"), OfflineSeconds: form.OfflineSeconds, RawHours: form.RawHours,
-		MinuteDays: form.MinuteDays, HourDays: form.HourDays, AllowInsecure: form.AllowInsecure}
+		MinuteDays: form.MinuteDays, HourDays: form.HourDays, AllowInsecure: form.AllowInsecure, SecurityScan: form.SecurityScan}
 	if err := actions.SaveSettings(r, s); err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.RequestSecurityScan(r); err != nil { // applies the security switch right away
 		return web.Fail(err)
 	}
 	_ = actions.Audit(r, models.CurrentUser(r), r.IP(), "settings.updated", "settings", "", map[string]any{"settings": s})

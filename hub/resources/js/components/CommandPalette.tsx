@@ -13,6 +13,7 @@ import {
     IconSearch,
     IconServer,
     IconSettings,
+    IconShield,
     IconTemplate,
     IconUsers,
 } from './icons';
@@ -32,6 +33,7 @@ const pages: { label: TranslationKey; href: string; icon: ComponentType<{ size?:
     { label: 'nav.dashboard', href: '/', icon: IconDashboard },
     { label: 'nav.servers', href: '/servers', icon: IconServer },
     { label: 'nav.incidents', href: '/incidents', icon: IconAlert },
+    { label: 'nav.security', href: '/security', icon: IconShield },
     { label: 'nav.rules', href: '/rules', icon: IconRules },
     { label: 'nav.channels', href: '/channels', icon: IconBell },
     { label: 'nav.templates', href: '/notification-templates', icon: IconTemplate },

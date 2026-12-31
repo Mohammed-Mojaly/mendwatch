@@ -45,6 +45,7 @@ func newFakeHub(t *testing.T) *fakeHub {
 		if err != nil {
 			return
 		}
+		conn.SetReadLimit(protocol.MaxMessageBytes) // as the real hub does
 		h.conns <- conn
 		for {
 			_, data, err := conn.Read(r.Context())

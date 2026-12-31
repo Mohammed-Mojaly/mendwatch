@@ -99,6 +99,9 @@ func IsReadOnly(argv []string) bool {
 		}
 		return len(argv) == 2 && argv[1] == "--version"
 	}
+	if base == "rpm" { // the query of the software inventory
+		return len(argv) == 4 && argv[1] == "-qa" && argv[2] == "--qf"
+	}
 	return len(argv) == 2 && argv[1] == "status"
 }
 

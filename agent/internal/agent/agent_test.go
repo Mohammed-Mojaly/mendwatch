@@ -41,7 +41,8 @@ func (p *pub) PublishState(s protocol.ServiceState) {
 	p.states = append(p.states, s.To)
 	p.mu.Unlock()
 }
-func (p *pub) PublishInventory([]protocol.Service) { p.mu.Lock(); p.inventory++; p.mu.Unlock() }
+func (p *pub) PublishInventory([]protocol.Service)          { p.mu.Lock(); p.inventory++; p.mu.Unlock() }
+func (p *pub) PublishComponents([]protocol.ComponentTarget) {}
 
 type events struct {
 	mu sync.Mutex

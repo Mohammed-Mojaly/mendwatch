@@ -32,6 +32,7 @@ import (
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/policy"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/procfs"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/runner"
+	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/software"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/sysinfo"
 	"github.com/Mohammed-Mojaly/mendwatch/agent/internal/transport"
 	"github.com/Mohammed-Mojaly/mendwatch/pkg/brand"
@@ -50,6 +51,7 @@ const usage = `Usage: ` + brand.AgentBinary + ` <command> [flags]
 Commands:
   detect [--json] [--debug] [--root DIR]   print discovered services (no network)
   check  [--json] [--debug] [--root DIR]   run every health check once
+  software [--json] [--root DIR]           print installed software as the hub sees it
   heal   --policy FILE [--dry-run]         run the healer loop with a local policy
   enroll --hub URL --token T [--insecure]  enroll with a hub and write the config
   run    [--config FILE]                   normal service mode
@@ -68,6 +70,8 @@ func main() {
 		err = cmdDetect(args)
 	case "check":
 		err = cmdCheck(args)
+	case "software":
+		err = cmdSoftware(args)
 	case "heal":
 		err = cmdHeal(args)
 	case "enroll":
@@ -137,6 +141,25 @@ func cmdDetect(args []string) error {
 		}
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", s.ID, s.Kind, dash(s.Version), dash(control),
 			yesNo(len(s.TestCmd) > 0), yesNo(s.Protected), probes(s.Probes))
+	}
+	return w.Flush()
+}
+
+func cmdSoftware(args []string) error {
+	fl := flag.NewFlagSet("software", flag.ExitOnError)
+	asJSON := fl.Bool("json", false, "print every component as JSON")
+	root := fl.String("root", "/", "filesystem root (for fixtures)")
+	fl.Parse(args)
+
+	s := &software.Scanner{Root: *root, Runner: readOnly(), Log: newLogger(false)}
+	targets, _ := s.Scan(context.Background())
+	if *asJSON {
+		return printJSON(targets)
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(w, "KIND\tNAME\tPATH\tCOMPONENTS")
+	for _, t := range targets {
+		fmt.Fprintf(w, "%s\t%s\t%s\t%d\n", t.Kind, t.Name, dash(t.Path), len(t.Components))
 	}
 	return w.Flush()
 }
@@ -351,6 +374,7 @@ func cmdRun(args []string) error {
 		Root: "/", Runner: r, Detectors: detectors(), CustomUnits: cfg.CustomUnits,
 		Healer: h, Checker: &health.Checker{Root: "/", Runner: r, Log: log},
 		Collector: collector.New("/"), Publisher: client, Policies: store, Log: log, Version: version,
+		Software: &software.Scanner{Root: "/", Runner: readOnly(), Log: log},
 	}
 	client.Handler = a
 

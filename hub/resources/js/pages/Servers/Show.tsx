@@ -84,6 +84,14 @@ interface Props {
     rule_refs: RuleRef[] | null;
     channel_options: ChannelOption[] | null;
     top_processes: TopProcess[] | null;
+    security: SecurityCounts;
+}
+
+interface SecurityCounts {
+    critical: number;
+    warning: number;
+    /** When the agent last sent its installed software. */
+    software_at: string | null;
 }
 
 const TABS = ['overview', 'services', 'metrics', 'incidents', 'rules', 'alerts', 'activity', 'settings'] as const;
@@ -281,12 +289,14 @@ function Overview({
     services,
     incidents,
     top,
+    security,
     onTab,
 }: {
     server: Server;
     services: Service[];
     incidents: Incident[];
     top: TopProcess[];
+    security: SecurityCounts;
     onTab: (tab: Tab) => void;
 }) {
     const t = useT();
@@ -401,6 +411,35 @@ function Overview({
             </div>
 
             <div className="space-y-6">
+                <Card
+                    title={t('nav.security')}
+                    actions={
+                        <Link href={`/security?server=${server.id}`} className="link text-xs">
+                            {t('common.view')}
+                        </Link>
+                    }
+                >
+                    {!security.software_at ? (
+                        <p className="text-sm text-slate-500">{t('security.serverUnknown')}</p>
+                    ) : security.critical + security.warning === 0 ? (
+                        <p className="flex items-center gap-2 text-sm text-slate-600">
+                            <span className="text-emerald-700">
+                                <IconCheck size={16} />
+                            </span>
+                            {t('security.clean')}
+                        </p>
+                    ) : (
+                        <div className="flex flex-wrap items-center gap-2">
+                            {security.critical > 0 && (
+                                <Badge tone="red">{t('security.nCritical', { n: security.critical })}</Badge>
+                            )}
+                            {security.warning > 0 && (
+                                <Badge tone="amber">{t('security.nWarning', { n: security.warning })}</Badge>
+                            )}
+                        </div>
+                    )}
+                </Card>
+
                 <Card title={t('sv.system')}>
                     <DescriptionList
                         rows
@@ -1290,6 +1329,7 @@ export default function ServerShow({
     rule_refs,
     channel_options,
     top_processes,
+    security,
 }: Props) {
     const t = useT();
     usePoll(10000);
@@ -1333,6 +1373,7 @@ export default function ServerShow({
                         services={svcs}
                         incidents={incs}
                         top={top_processes ?? []}
+                        security={security}
                         onTab={setTab}
                     />
                 )}

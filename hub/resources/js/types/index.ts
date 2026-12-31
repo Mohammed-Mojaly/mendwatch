@@ -18,6 +18,8 @@ export interface SharedProps {
     version: string;
     repository: string;
     open_incidents: number;
+    /** Installed packages with a critical security problem. */
+    security_critical: number;
     jump_servers?: JumpServer[] | null;
 }
 

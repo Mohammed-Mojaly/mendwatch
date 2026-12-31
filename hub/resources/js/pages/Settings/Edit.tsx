@@ -19,6 +19,7 @@ interface Settings {
     retention_minute_days: number;
     retention_hour_days: number;
     allow_insecure_agents: boolean;
+    security_scan: boolean;
 }
 
 interface Props {
@@ -199,6 +200,25 @@ export default function SettingsEdit({ settings, release_url }: Props) {
                                     </div>
                                 </div>
                             )}
+                        </div>
+                    </Section>
+
+                    <Section
+                        icon={IconShield}
+                        title={t('nav.security')}
+                        description={t('settings.securityDesc')}
+                        footer={saveBar}
+                    >
+                        <div className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 px-4 py-3">
+                            <div>
+                                <p className="text-sm font-medium text-slate-700">{t('settings.securityScan')}</p>
+                                <p className="mt-0.5 text-xs text-slate-500">{t('settings.securityScanHint')}</p>
+                            </div>
+                            <Toggle
+                                label={t('settings.securityScan')}
+                                checked={d.security_scan}
+                                onChange={(v) => form.setData('security_scan', v)}
+                            />
                         </div>
                     </Section>
 

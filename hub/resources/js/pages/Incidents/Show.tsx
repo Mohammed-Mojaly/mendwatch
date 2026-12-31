@@ -9,6 +9,7 @@ import {
     IconClock,
     IconRules,
     IconServer,
+    IconShield,
     IconTerminal,
     IconWrench,
     IconX,
@@ -86,6 +87,12 @@ const severityStripe: Record<Tone, string> = {
     brand: 'from-brand-500/80',
     violet: 'from-violet-500/80',
 };
+
+/** The packages to update that a security event names, one line each. */
+function securityLines(ev: IncidentEvent): string[] {
+    const lines = (ev.data?.security as { lines?: unknown } | undefined)?.lines;
+    return Array.isArray(lines) ? lines.filter((l): l is string => typeof l === 'string') : [];
+}
 
 /** Shows the small scalar fields of an event's data without dumping nested objects. */
 function EventData({ data }: { data: Record<string, unknown> | null }) {
@@ -210,6 +217,18 @@ export default function IncidentShow({ incident, events, deliveries, processes }
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="min-w-0 space-y-6 lg:col-span-2">
+                    {incident.kind === 'security' && (
+                        <Link
+                            href={`/security?server=${incident.server_id}`}
+                            className="card card-link flex items-center gap-3 px-5 py-4 text-sm"
+                        >
+                            <span className="text-slate-500">
+                                <IconShield size={18} />
+                            </span>
+                            <span className="flex-1 font-medium text-slate-800">{t('security.openReport')}</span>
+                            <IconArrowRight size={14} className="text-slate-400" />
+                        </Link>
+                    )}
                     {processes && processes.items.length > 0 ? (
                         <Card
                             title={t('proc.cause')}
@@ -277,6 +296,15 @@ export default function IncidentShow({ incident, events, deliveries, processes }
                                                     <p className="mt-0.5 text-sm break-words text-slate-600">
                                                         {ev.message}
                                                     </p>
+                                                )}
+                                                {securityLines(ev).length > 0 && (
+                                                    <ul className="mt-2 space-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200 ring-inset">
+                                                        {securityLines(ev).map((line) => (
+                                                            <li key={line} className="break-words">
+                                                                {line}
+                                                            </li>
+                                                        ))}
+                                                    </ul>
                                                 )}
                                                 <EventData data={ev.data} />
                                             </div>
@@ -390,6 +418,14 @@ export default function IncidentShow({ incident, events, deliveries, processes }
                             <Row label={t('incidents.rule')}>
                                 {incident.kind === 'offline' ? (
                                     t('incidents.offline')
+                                ) : incident.kind === 'security' ? (
+                                    <Link
+                                        href={`/security?server=${incident.server_id}`}
+                                        className="link inline-flex items-center gap-1"
+                                    >
+                                        <IconShield size={13} />
+                                        {t('nav.security')}
+                                    </Link>
                                 ) : incident.rule_name ? (
                                     <Link href="/rules" className="link inline-flex items-center gap-1">
                                         <IconRules size={13} />

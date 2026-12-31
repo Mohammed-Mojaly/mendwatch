@@ -64,8 +64,9 @@ func (f *fakeBackend) Event(_ context.Context, _ int64, id string, ev protocol.E
 	f.mu.Unlock()
 	return nil
 }
-func (f *fakeBackend) Inventory(context.Context, int64, protocol.Inventory) error { return nil }
-func (f *fakeBackend) Policy(context.Context, int64) (protocol.Policy, error)     { return f.policy, nil }
+func (f *fakeBackend) Components(context.Context, int64, protocol.Components) error { return nil }
+func (f *fakeBackend) Inventory(context.Context, int64, protocol.Inventory) error   { return nil }
+func (f *fakeBackend) Policy(context.Context, int64) (protocol.Policy, error)       { return f.policy, nil }
 
 func server(t *testing.T, b Backend) (*Gateway, *httptest.Server) {
 	g := New(b, Options{PingInterval: time.Second, EnrollPerMinute: 3, AuthFailures: 3})

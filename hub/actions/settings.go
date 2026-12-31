@@ -25,6 +25,7 @@ type Settings struct {
 	MinuteDays     int    `json:"retention_minute_days"`
 	HourDays       int    `json:"retention_hour_days"`
 	AllowInsecure  bool   `json:"allow_insecure_agents"`
+	SecurityScan   bool   `json:"security_scan"`
 }
 
 // OfflineThreshold is the time without contact before a server is offline.
@@ -51,6 +52,7 @@ func LoadSettings(ctx context.Context) (Settings, error) {
 		MinuteDays:     int(metrics.DefaultRetention.Minute.Hours() / 24),
 		HourDays:       int(metrics.DefaultRetention.Hour.Hours() / 24),
 		AllowInsecure:  svc.AllowInsecure,
+		SecurityScan:   true,
 	}
 	if s.HubURL == "" {
 		s.HubURL = config.From(ctx).App.URL

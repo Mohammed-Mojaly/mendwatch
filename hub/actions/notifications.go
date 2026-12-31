@@ -84,15 +84,23 @@ func QueueNotifications(ctx context.Context, incidentID, incidentEventID int64, 
 	if err != nil {
 		return err
 	}
+	service := deref(inc.ServiceName, inc.ServiceKey)
+	findings := ""
+	if inc.Kind == KindSecurity {
+		if service, findings, err = securityNotice(ctx, incidentEventID); err != nil {
+			return err
+		}
+	}
 	alert := notify.Alert{
 		Event:       event,
 		Severity:    inc.Severity,
 		Server:      inc.ServerName,
-		Service:     deref(inc.ServiceName, inc.ServiceKey),
+		Service:     service,
 		Rule:        inc.RuleName,
 		What:        inc.Summary,
 		Action:      healAction(inc.Incident),
 		Top:         topLines(top),
+		Findings:    findings,
 		IncidentURL: IncidentURL(settings, inc.ID),
 		At:          date.Now(ctx),
 	}

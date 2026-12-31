@@ -28,6 +28,7 @@ restarts them by your rules, and alerts you by email or Telegram. One dashboard 
 - **Outbound only.** The agent dials the hub over HTTPS; no open ports on your servers, no SSH keys handed over.
 - **Rules where you need them.** Defaults for everything, then narrower rules for a group, one server or one service, each with its own severity and action.
 - **Alerts that explain themselves.** Telegram and email messages show severity, server, service, the problem, what was done and a link to the incident. When CPU or memory runs high, they also name the processes behind it, grouped by service.
+- **It watches for security holes too.** When a vulnerability is published for something you have installed, or a version stops getting security fixes, you are alerted with how serious it is and which version fixes it.
 - **A dashboard built for daily use.** Health at a glance, servers in a table or cards, a tabbed page per server, sortable and filterable lists, a <kbd>Ctrl</kbd> <kbd>K</kbd> command palette, light and dark themes.
 
 <table>
@@ -67,6 +68,7 @@ restart attempt 1 of 3
 | **Caches and queues** | Redis, Valkey, Memcached, Supervisor |
 | **Containers** | Docker itself, every container with a restart policy, Docker Swarm services (alerts only) |
 | **System** | SSH, cron, custom systemd units you add |
+| **Vulnerabilities** | Distribution packages, PHP, web servers, databases, Node.js, and the Composer and npm libraries of your projects |
 | **Server** | CPU, memory, swap, load, disk, network; CPU and memory per service and per container |
 
 It understands the server it runs on:
@@ -80,6 +82,18 @@ Tested on real servers with each of the panels and platforms above, on Ubuntu 26
 **Repairs are careful.** A crashed or frozen service is restarted with backoff and attempt limits. A service whose configuration is broken is not restarted; you get an alert with the error instead. A container you stopped on purpose is left alone, and maintenance mode pauses repairs on a server or service while you work on it. SSH, Docker and the panel are never restarted automatically. Any server can run in observe-only mode: alerts, no repairs.
 
 It is not a general observability platform: no log search, no app deployment, no web terminal.
+
+## Security alerts
+
+Each agent sends the hub a list of installed software with its versions, and sends changes as they happen. Every 15 minutes the hub compares that list with public sources: [OSV](https://osv.dev), [NVD](https://nvd.nist.gov), [Packagist](https://packagist.org), the [CISA list of exploited vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) and [endoflife.date](https://endoflife.date).
+
+- **Critical:** rated critical, or already used in attacks. **Warning:** rated high, or a version past (or within 90 days of) its end of support. Anything lower, and distribution packages with no fix to install yet, is only listed on the **Security** page.
+- An alert names the server or project, the installed version and the version that fixes it. It is sent again if the problem gets more serious, and closes by itself after you update.
+- Ignore a package on one server or everywhere; problems published later still alert.
+
+**What leaves your hub:** package names and versions only, never server or project names. Private Composer and npm packages stay on the server. You can turn the checks off in **Settings**.
+
+**Limits.** It only alerts; it never updates anything, and it does not detect a break-in. Software inside containers and WordPress plugins are not covered. Alerts are as fast and complete as the public sources: some publish a vulnerability hours or days after it becomes known. Kernel problems alert only when they are being exploited, and new projects are found within an hour.
 
 ## How it works
 
@@ -189,6 +203,7 @@ Agent: Linux amd64 and arm64 with systemd. Hub: anywhere Docker runs, or one Go 
 ```
 mendwatch-agent detect [--json]          print discovered services (changes nothing)
 mendwatch-agent check  [--json]          run every health check once (changes nothing)
+mendwatch-agent software [--json]        print the software it reports for security checks (changes nothing)
 mendwatch-agent heal --policy FILE --dry-run   show what the healer would do
 mendwatch-agent enroll --hub URL --token T
 mendwatch-agent run                      service mode (started by systemd)

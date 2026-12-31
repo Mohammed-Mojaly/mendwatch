@@ -39,6 +39,7 @@ type Backend interface {
 	ServiceState(ctx context.Context, serverID int64, s protocol.ServiceState) error
 	Event(ctx context.Context, serverID int64, eventID string, ev protocol.Event) error
 	Inventory(ctx context.Context, serverID int64, inv protocol.Inventory) error
+	Components(ctx context.Context, serverID int64, c protocol.Components) error
 	Policy(ctx context.Context, serverID int64) (protocol.Policy, error)
 }
 

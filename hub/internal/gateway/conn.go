@@ -147,6 +147,12 @@ func (c *agentConn) handle(ctx context.Context, frame []byte) error {
 			return err
 		}
 		return b.Inventory(ctx, c.serverID, inv)
+	case protocol.TypeComponents:
+		var comps protocol.Components
+		if err := protocol.Unpack(env, &comps); err != nil {
+			return err
+		}
+		return b.Components(ctx, c.serverID, comps)
 	case protocol.TypeHello:
 		return errorf("duplicate hello")
 	default:

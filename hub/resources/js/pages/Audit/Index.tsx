@@ -23,6 +23,7 @@ const CATEGORIES = [
     'channel.',
     'binding.',
     'enrollment.',
+    'security.',
     'settings.',
     'templates.',
 ] as const;

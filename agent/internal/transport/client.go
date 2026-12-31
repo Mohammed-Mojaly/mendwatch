@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -57,6 +58,10 @@ type Client struct {
 	states    []protocol.ServiceState
 	inventory []protocol.Service
 	invDirty  bool
+	compKeys  []string                            // every component target
+	comps     map[string]protocol.ComponentTarget // by key; resent in full on each connection
+	compDirty map[string]bool                     // targets the hub has not seen on this connection
+	compGone  bool                                // the key list changed
 	wake      chan struct{}
 	once      sync.Once
 }
@@ -130,6 +135,80 @@ func (c *Client) PublishInventory(svcs []protocol.Service) {
 	c.poke()
 }
 
+// componentBytes bounds one components message, well below MaxMessageBytes.
+const componentBytes = 500 << 10
+
+// PublishComponents replaces the software report. Only changed targets are sent.
+func (c *Client) PublishComponents(targets []protocol.ComponentTarget) {
+	c.init()
+	c.mu.Lock()
+	next := make(map[string]protocol.ComponentTarget, len(targets))
+	keys := make([]string, 0, len(targets))
+	if c.compDirty == nil {
+		c.compDirty = map[string]bool{}
+	}
+	for _, t := range targets {
+		keys = append(keys, t.Key)
+		next[t.Key] = t
+		if old, ok := c.comps[t.Key]; !ok || !sameTarget(old, t) {
+			c.compDirty[t.Key] = true
+		}
+	}
+	for k := range c.compDirty {
+		if _, ok := next[k]; !ok {
+			delete(c.compDirty, k)
+		}
+	}
+	c.compGone = c.compGone || !slices.Equal(keys, c.compKeys)
+	c.compKeys, c.comps = keys, next
+	c.mu.Unlock()
+	c.poke()
+}
+
+func sameTarget(a, b protocol.ComponentTarget) bool {
+	return a.Kind == b.Kind && a.Name == b.Name && a.Path == b.Path && slices.Equal(a.Components, b.Components)
+}
+
+// flushComponents sends the changed targets, split so that no message gets too big.
+func (c *Client) flushComponents(ctx context.Context, conn *websocket.Conn) error {
+	for {
+		c.mu.Lock()
+		if c.comps == nil || (len(c.compDirty) == 0 && !c.compGone) {
+			c.mu.Unlock()
+			return nil
+		}
+		msg := protocol.Components{Keys: c.compKeys, Targets: []protocol.ComponentTarget{}}
+		size := 0
+		for _, k := range c.compKeys {
+			if !c.compDirty[k] {
+				continue
+			}
+			t := c.comps[k]
+			n := targetBytes(t)
+			if size > 0 && size+n > componentBytes {
+				break
+			}
+			size += n
+			msg.Targets = append(msg.Targets, t)
+			delete(c.compDirty, k)
+		}
+		c.compGone = false
+		c.mu.Unlock()
+		// A failed write ends the connection, and the next one resends everything.
+		if err := c.send(ctx, conn, protocol.TypeComponents, ids.New(), &msg); err != nil {
+			return err
+		}
+	}
+}
+
+func targetBytes(t protocol.ComponentTarget) int {
+	n := len(t.Key) + len(t.Name) + len(t.Path) + 64
+	for _, p := range t.Components {
+		n += len(p.Ecosystem) + len(p.Name) + len(p.Version) + 24
+	}
+	return n
+}
+
 // Run connects and reconnects until ctx is cancelled.
 func (c *Client) Run(ctx context.Context) error {
 	c.init()
@@ -195,6 +274,11 @@ func (c *Client) session(ctx context.Context) (established bool, err error) {
 	hello := c.Handler.Hello()
 	c.mu.Lock()
 	c.invDirty = false // hello carries the full inventory
+	c.compDirty = make(map[string]bool, len(c.compKeys))
+	for _, k := range c.compKeys {
+		c.compDirty[k] = true
+	}
+	c.compGone = c.comps != nil
 	c.mu.Unlock()
 	if err := c.send(sctx, conn, protocol.TypeHello, ids.New(), &hello); err != nil {
 		return false, fmt.Errorf("send hello: %w", err)
@@ -310,7 +394,7 @@ func (c *Client) flushQueued(ctx context.Context, conn *websocket.Conn) error {
 			return err
 		}
 	}
-	return nil
+	return c.flushComponents(ctx, conn)
 }
 
 func (c *Client) flushMetrics(ctx context.Context, conn *websocket.Conn) error {

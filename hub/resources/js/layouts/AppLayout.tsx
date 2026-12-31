@@ -17,6 +17,7 @@ import {
     IconRules,
     IconServer,
     IconSettings,
+    IconShield,
     IconTemplate,
     IconUsers,
     IconX,
@@ -48,6 +49,7 @@ const sections: { label: TranslationKey; items: NavItem[] }[] = [
                 match: (p) => prefix('/servers')(p) || prefix('/enrollments')(p),
             },
             { href: '/incidents', label: 'nav.incidents', icon: IconAlert, match: prefix('/incidents') },
+            { href: '/security', label: 'nav.security', icon: IconShield, match: prefix('/security') },
         ],
     },
     {
@@ -101,7 +103,12 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                             {section.items.map((item) => {
                                 const active = item.match(path);
                                 const Icon = item.icon;
-                                const badge = item.href === '/incidents' ? props.open_incidents : 0;
+                                const badge =
+                                    item.href === '/incidents'
+                                        ? props.open_incidents
+                                        : item.href === '/security'
+                                          ? props.security_critical
+                                          : 0;
                                 return (
                                     <li key={item.href}>
                                         <Link
