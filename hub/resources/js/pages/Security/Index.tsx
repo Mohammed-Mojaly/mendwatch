@@ -1,9 +1,17 @@
 import { Link, router, usePoll } from '@inertiajs/react';
-import { useState } from 'react';
-import { FilterChips, FilterSelect, Toolbar } from '@/components/data';
-import { IconChevronDown, IconExternal, IconRefresh, IconServer, IconShield } from '@/components/icons';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { FilterChips, FilterSelect, SearchInput, Toolbar } from '@/components/data';
+import {
+    IconChevronDown,
+    IconCopy,
+    IconDownload,
+    IconExternal,
+    IconRefresh,
+    IconServer,
+    IconShield,
+} from '@/components/icons';
 import { Alert, Badge, Card, ConfirmButton, CopyButton, cx, Dot, EmptyState, PageHeader } from '@/components/ui';
-import { type Translate, useT } from '@/i18n';
+import { type TranslationKey, useT } from '@/i18n';
 import { formatDateTime, formatRelative } from '@/lib/format';
 
 interface Problem {
@@ -51,16 +59,28 @@ interface ServerRow {
     software_at: string | null;
 }
 
+interface Filters {
+    show: string;
+    server: number;
+    kind: string;
+    search: string;
+    page: number;
+}
+
 interface Props {
     report: {
         critical: number;
         warning: number;
         listed: number;
         ignored: number;
+        exploited: number;
+        end_of_life: number;
         total: number;
+        page: number;
+        pages: number;
         packages: SecurityPackage[];
     };
-    filters: { show: string; server: number };
+    filters: Filters;
     sources: Source[] | null;
     servers: ServerRow[] | null;
     scanned_at: string | null;
@@ -81,21 +101,116 @@ function severityColor(severity: string): string {
 /** Advisory links come from public feeds: only web addresses become links. */
 const isWebUrl = (url: string) => /^https?:\/\//i.test(url);
 
-function Count({ label, value, tone }: { label: string; value: number; tone: string }) {
-    return (
-        <div className="px-5 py-4">
-            <p className="text-xs text-slate-500">{label}</p>
-            <p className={cx('mt-1 text-2xl font-semibold tabular-nums', value > 0 ? tone : 'text-slate-400')}>
-                {value}
-            </p>
-        </div>
-    );
+function queryOf(f: Filters): Record<string, string> {
+    const query: Record<string, string> = {};
+    if (f.show) query.show = f.show;
+    if (f.server) query.server = String(f.server);
+    if (f.kind) query.kind = f.kind;
+    if (f.search) query.search = f.search;
+    if (f.page > 1) query.page = String(f.page);
+    return query;
 }
 
-function LevelBadge({ p, t }: { p: SecurityPackage; t: Translate }) {
-    if (p.level === 'critical') return <Badge tone="red">{t('severity.critical')}</Badge>;
-    if (p.level === 'warning') return <Badge tone="amber">{t('severity.warning')}</Badge>;
-    return <Badge tone="gray">{t('security.listed')}</Badge>;
+/** Downloads the listed packages, on every page, with the current filters. */
+function ExportMenu({ filters, disabled }: { filters: Filters; disabled: boolean }) {
+    const t = useT();
+    const [open, setOpen] = useState(false);
+    const [copied, setCopied] = useState<'' | 'done' | 'failed'>('');
+    const ref = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!open) return;
+        const close = (e: MouseEvent | KeyboardEvent) => {
+            if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', close);
+        document.addEventListener('keydown', close);
+        return () => {
+            document.removeEventListener('mousedown', close);
+            document.removeEventListener('keydown', close);
+        };
+    }, [open]);
+
+    const href = (format: string) =>
+        `/security/export?${new URLSearchParams({ ...queryOf({ ...filters, page: 0 }), format }).toString()}`;
+    const copy = async () => {
+        try {
+            const res = await fetch(href('md'));
+            if (!res.ok) throw new Error(res.statusText);
+            await navigator.clipboard.writeText(await res.text());
+            setCopied('done');
+        } catch {
+            setCopied('failed');
+        }
+        setTimeout(() => setCopied(''), 3000);
+    };
+    const files: { format: string; label: TranslationKey; hint: TranslationKey }[] = [
+        { format: 'xlsx', label: 'security.export.xlsx', hint: 'security.export.xlsxHint' },
+        { format: 'md', label: 'security.export.md', hint: 'security.export.mdHint' },
+        { format: 'json', label: 'security.export.json', hint: 'security.export.jsonHint' },
+    ];
+    const item = 'flex w-full items-start gap-3 px-4 py-2.5 text-start hover:bg-slate-50';
+    const text = (label: string, hint: string): ReactNode => (
+        <span>
+            <span className="block text-sm font-medium text-slate-800">{label}</span>
+            <span className="block text-xs text-slate-500">{hint}</span>
+        </span>
+    );
+
+    return (
+        <div className="relative" ref={ref}>
+            <button
+                type="button"
+                className="btn btn-primary"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                disabled={disabled}
+                onClick={() => setOpen((v) => !v)}
+            >
+                <IconDownload size={16} />
+                {t('security.export')}
+                <IconChevronDown size={14} />
+            </button>
+            {open && (
+                <div
+                    role="menu"
+                    className="absolute start-0 z-30 mt-1 w-72 rounded-lg border border-slate-200 bg-white py-1 shadow-lg sm:start-auto sm:end-0"
+                >
+                    <p className="px-4 pt-2 pb-1 text-xs text-slate-500">{t('security.export.scope')}</p>
+                    {files.map((f) => (
+                        <a
+                            key={f.format}
+                            role="menuitem"
+                            href={href(f.format)}
+                            download
+                            className={item}
+                            onClick={() => setOpen(false)}
+                        >
+                            <span className="mt-0.5 text-slate-500">
+                                <IconDownload size={15} />
+                            </span>
+                            {text(t(f.label), t(f.hint))}
+                        </a>
+                    ))}
+                    <button type="button" role="menuitem" className={item} onClick={() => void copy()}>
+                        <span className="mt-0.5 text-slate-500">
+                            <IconCopy size={15} />
+                        </span>
+                        {text(
+                            copied === 'done'
+                                ? t('common.copied')
+                                : copied === 'failed'
+                                  ? t('security.export.copyFailed')
+                                  : t('security.export.copy'),
+                            t('security.export.copyHint'),
+                        )}
+                    </button>
+                </div>
+            )}
+        </div>
+    );
 }
 
 function PackageRow({ p, ignored }: { p: SecurityPackage; ignored: boolean }) {
@@ -105,146 +220,140 @@ function PackageRow({ p, ignored }: { p: SecurityPackage; ignored: boolean }) {
     const ignore = (everywhere: boolean) => router.post('/security/ignores', { finding: first.id, everywhere }, visit);
 
     return (
-        <li className="relative px-6 py-4">
-            <span
-                className={cx(
-                    'absolute inset-y-4 start-0 w-1 rounded-e-full',
-                    p.level === 'critical' ? 'bg-red-500' : p.level === 'warning' ? 'bg-amber-500' : 'bg-slate-300',
-                )}
-                aria-hidden="true"
-            />
-            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-                <div className="min-w-0 flex-1 basis-64">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-semibold break-all text-slate-900">{p.package}</span>
-                        <LevelBadge p={p} t={t} />
-                        {p.exploited && <Badge tone="red">{t('security.exploited')}</Badge>}
-                        {p.end_of_life && <Badge tone="violet">{t('security.endOfLife')}</Badge>}
-                    </div>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
-                        <Link
-                            href={`/servers/${p.server_id}`}
-                            className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-brand-700"
-                        >
-                            <IconServer size={13} />
-                            {p.server_name}
-                        </Link>
-                        <span aria-hidden="true">·</span>
-                        <span className="break-all">{p.target_name}</span>
-                        {p.path && p.path !== p.target_name && (
-                            <span className="font-mono break-all text-slate-500">{p.path}</span>
-                        )}
-                    </p>
-                    <p className="mt-2 text-sm">
-                        <span className="text-slate-500">{t('security.installed')} </span>
-                        <span className="font-mono text-slate-800">{p.version}</span>
-                        {p.fixed_version ? (
-                            <>
-                                <span className="mx-2 text-slate-400" aria-hidden="true">
-                                    →
-                                </span>
-                                <span className="text-slate-500">
-                                    {p.end_of_life ? t('security.moveTo') : t('security.fixedIn')}{' '}
-                                </span>
-                                <span className="font-mono font-semibold text-emerald-800">{p.fixed_version}</span>
-                            </>
-                        ) : (
-                            !p.end_of_life && <span className="ms-2 text-slate-500">· {t('security.noFix')}</span>
-                        )}
-                    </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    {ignored ? (
-                        <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => router.delete(`/security/ignores/${first.id}`, visit)}
-                        >
-                            {t('security.unignore')}
-                        </button>
-                    ) : (
-                        <>
-                            <ConfirmButton
-                                danger={false}
-                                className="btn btn-ghost btn-sm"
-                                title={t('security.ignoreTitle', { name: p.package })}
-                                message={t('security.ignoreHereHint', { server: p.server_name, target: p.target_name })}
-                                confirmLabel={t('security.ignoreHere')}
-                                onConfirm={() => ignore(false)}
-                            >
-                                {t('security.ignoreHere')}
-                            </ConfirmButton>
-                            <ConfirmButton
-                                danger={false}
-                                className="btn btn-ghost btn-sm"
-                                title={t('security.ignoreTitle', { name: p.package })}
-                                message={t('security.ignoreEverywhereHint')}
-                                confirmLabel={t('security.ignoreEverywhere')}
-                                onConfirm={() => ignore(true)}
-                            >
-                                {t('security.ignoreEverywhere')}
-                            </ConfirmButton>
-                        </>
-                    )}
-                </div>
-            </div>
-
-            {p.command && !ignored && (
-                <div className="mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-200 ring-inset">
-                    <code className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-nowrap text-slate-700">
-                        {p.command}
-                    </code>
-                    <CopyButton text={p.command} />
-                </div>
-            )}
-
+        <li>
             <button
                 type="button"
-                className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-start hover:bg-slate-50 sm:px-5"
                 aria-expanded={open}
                 onClick={() => setOpen((v) => !v)}
             >
-                <span className={cx('transition-transform', open && 'rotate-180')}>
-                    <IconChevronDown size={14} />
+                <Dot tone={p.level === 'critical' ? 'red' : p.level === 'warning' ? 'amber' : 'gray'} />
+                <span className="sr-only">
+                    {p.level ? t.dynamic(`severity.${p.level}`, p.level) : t('security.listed')}
                 </span>
-                {p.findings.length === 1 ? t('security.oneProblem') : t('security.problems', { n: p.findings.length })}
+                <span className="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-0.5 md:grid-cols-12 md:items-center">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:col-span-5">
+                        <span className="font-mono text-[13px] font-semibold break-all text-slate-900">
+                            {p.package}
+                        </span>
+                        {p.exploited && <Badge tone="red">{t('security.exploited')}</Badge>}
+                        {p.end_of_life && <Badge tone="violet">{t('security.endOfLife')}</Badge>}
+                    </span>
+                    <span className="min-w-0 truncate text-xs text-slate-500 md:col-span-4">
+                        <span className="font-medium text-slate-700">{p.server_name}</span> · {p.target_name}
+                    </span>
+                    <span className="min-w-0 truncate font-mono text-xs text-slate-600 md:col-span-3">
+                        {p.version}
+                        {p.fixed_version && (
+                            <>
+                                {' → '}
+                                <span className="font-semibold text-emerald-800">{p.fixed_version}</span>
+                            </>
+                        )}
+                    </span>
+                </span>
+                <span className={cx('shrink-0 text-slate-400 transition-transform', open && 'rotate-180')}>
+                    <IconChevronDown size={16} />
+                </span>
             </button>
             {open && (
-                <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
-                    {p.findings.map((f) => (
-                        <li key={f.id} className="px-3 py-2.5 text-sm">
-                            <p className="break-words text-slate-800">{f.title || f.advisory}</p>
-                            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-                                {isWebUrl(f.url) ? (
-                                    <a
-                                        href={f.url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="link inline-flex items-center gap-1 font-mono"
+                <div className="space-y-3 border-t border-slate-100 bg-slate-50/50 px-4 py-4 sm:px-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+                        <span className="min-w-0">
+                            <Link
+                                href={`/servers/${p.server_id}`}
+                                className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-brand-700"
+                            >
+                                <IconServer size={13} />
+                                {p.server_name}
+                            </Link>
+                            {p.path && <span className="ms-2 font-mono break-all">{p.path}</span>}
+                            {!p.fixed_version && !p.end_of_life && (
+                                <span className="ms-2">· {t('security.noFix')}</span>
+                            )}
+                        </span>
+                        <span className="flex flex-wrap items-center gap-1">
+                            {ignored ? (
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    onClick={() => router.delete(`/security/ignores/${first.id}`, visit)}
+                                >
+                                    {t('security.unignore')}
+                                </button>
+                            ) : (
+                                <>
+                                    <ConfirmButton
+                                        danger={false}
+                                        className="btn btn-secondary btn-sm"
+                                        title={t('security.ignoreTitle', { name: p.package })}
+                                        message={t('security.ignoreHereHint', {
+                                            server: p.server_name,
+                                            target: p.target_name,
+                                        })}
+                                        confirmLabel={t('security.ignoreHere')}
+                                        onConfirm={() => ignore(false)}
                                     >
-                                        {f.advisory}
-                                        <IconExternal size={12} />
-                                    </a>
-                                ) : (
-                                    <span className="font-mono">{f.advisory}</span>
-                                )}
-                                {f.severity && (
-                                    <span className={cx('font-medium', severityColor(f.severity))}>
-                                        {t.dynamic(`security.severity.${f.severity}`, f.severity)}
-                                    </span>
-                                )}
-                                {f.exploited && (
-                                    <span className="font-medium text-red-700">{t('security.exploited')}</span>
-                                )}
-                                {f.published_at && (
-                                    <time dateTime={f.published_at} title={formatDateTime(f.published_at)}>
-                                        {t('security.published', { time: formatRelative(f.published_at) })}
-                                    </time>
-                                )}
-                            </p>
-                        </li>
-                    ))}
-                </ul>
+                                        {t('security.ignoreHere')}
+                                    </ConfirmButton>
+                                    <ConfirmButton
+                                        danger={false}
+                                        className="btn btn-secondary btn-sm"
+                                        title={t('security.ignoreTitle', { name: p.package })}
+                                        message={t('security.ignoreEverywhereHint')}
+                                        confirmLabel={t('security.ignoreEverywhere')}
+                                        onConfirm={() => ignore(true)}
+                                    >
+                                        {t('security.ignoreEverywhere')}
+                                    </ConfirmButton>
+                                </>
+                            )}
+                        </span>
+                    </div>
+                    {p.command && !ignored && (
+                        <div className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200 ring-inset">
+                            <code className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-nowrap text-slate-700">
+                                {p.command}
+                            </code>
+                            <CopyButton text={p.command} />
+                        </div>
+                    )}
+                    <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 bg-white">
+                        {p.findings.map((f) => (
+                            <li key={f.id} className="px-3 py-2.5 text-sm">
+                                <p className="break-words text-slate-800">{f.title || f.advisory}</p>
+                                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+                                    {isWebUrl(f.url) ? (
+                                        <a
+                                            href={f.url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="link inline-flex items-center gap-1 font-mono"
+                                        >
+                                            {f.advisory}
+                                            <IconExternal size={12} />
+                                        </a>
+                                    ) : (
+                                        <span className="font-mono">{f.advisory}</span>
+                                    )}
+                                    {f.severity && (
+                                        <span className={cx('font-medium', severityColor(f.severity))}>
+                                            {t.dynamic(`security.severity.${f.severity}`, f.severity)}
+                                        </span>
+                                    )}
+                                    {f.exploited && (
+                                        <span className="font-medium text-red-700">{t('security.exploited')}</span>
+                                    )}
+                                    {f.published_at && (
+                                        <time dateTime={f.published_at} title={formatDateTime(f.published_at)}>
+                                            {t('security.published', { time: formatRelative(f.published_at) })}
+                                        </time>
+                                    )}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             )}
         </li>
     );
@@ -282,13 +391,17 @@ export default function SecurityIndex({ report, filters, sources, servers, scann
     const t = useT();
     usePoll(15000);
 
-    const apply = (next: Partial<Props['filters']>) => {
-        const merged = { ...filters, ...next };
-        const query: Record<string, string> = {};
-        if (merged.show) query.show = merged.show;
-        if (merged.server) query.server = String(merged.server);
-        router.get('/security', query, { ...visit, replace: true });
-    };
+    const [search, setSearch] = useState(filters.search ?? '');
+    const apply = (next: Partial<Filters>) =>
+        router.get('/security', queryOf({ ...filters, search, page: 1, ...next }), { ...visit, replace: true });
+    useEffect(() => {
+        if (search === (filters.search ?? '')) return;
+        const timer = setTimeout(() => apply({ search }), 350);
+        return () => clearTimeout(timer);
+        // Only typing starts a search.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [search]);
+    const filtered = Boolean(filters.server || filters.kind || filters.search);
 
     const list = servers ?? [];
     const silent = list.filter((s) => !s.software_at);
@@ -299,11 +412,13 @@ export default function SecurityIndex({ report, filters, sources, servers, scann
           ? { title: t('security.noInventory'), hint: t('security.noInventoryHint') }
           : !scanned_at
             ? { title: t('security.firstScan'), hint: t('security.firstScanHint') }
-            : filters.show === 'ignored'
-              ? { title: t('security.noneIgnored'), hint: undefined }
-              : filters.show === 'listed'
-                ? { title: t('security.noneListed'), hint: undefined }
-                : { title: t('security.clean'), hint: t('security.cleanHint') };
+            : filtered || (filters.show && !['listed', 'ignored'].includes(filters.show))
+              ? { title: t('security.noMatch'), hint: undefined }
+              : filters.show === 'ignored'
+                ? { title: t('security.noneIgnored'), hint: undefined }
+                : filters.show === 'listed'
+                  ? { title: t('security.noneListed'), hint: undefined }
+                  : { title: t('security.clean'), hint: t('security.cleanHint') };
 
     return (
         <>
@@ -312,19 +427,22 @@ export default function SecurityIndex({ report, filters, sources, servers, scann
                 description={t('security.intro')}
                 icon={<IconShield size={20} />}
                 actions={
-                    enabled && (
-                        <button
-                            type="button"
-                            className="btn btn-secondary"
-                            disabled={pending}
-                            onClick={() => router.post('/security/scans', {}, visit)}
-                        >
-                            <span className={pending ? 'animate-spin' : undefined}>
-                                <IconRefresh size={16} />
-                            </span>
-                            {pending ? t('security.checking') : t('security.checkNow')}
-                        </button>
-                    )
+                    <>
+                        {enabled && (
+                            <button
+                                type="button"
+                                className="btn btn-secondary"
+                                disabled={pending}
+                                onClick={() => router.post('/security/scans', {}, visit)}
+                            >
+                                <span className={pending ? 'animate-spin' : undefined}>
+                                    <IconRefresh size={16} />
+                                </span>
+                                {pending ? t('security.checking') : t('security.checkNow')}
+                            </button>
+                        )}
+                        <ExportMenu filters={filters} disabled={report.total === 0} />
+                    </>
                 }
             >
                 {enabled && scanned_at && (
@@ -359,13 +477,6 @@ export default function SecurityIndex({ report, filters, sources, servers, scann
                 )}
             </div>
 
-            <div className="card mb-6 grid animate-fade-in grid-cols-2 divide-slate-100 md:grid-cols-4 md:divide-x">
-                <Count label={t('severity.critical')} value={report.critical} tone="text-red-700" />
-                <Count label={t('severity.warning')} value={report.warning} tone="text-amber-700" />
-                <Count label={t('security.listed')} value={report.listed} tone="text-slate-900" />
-                <Count label={t('security.ignored')} value={report.ignored} tone="text-slate-900" />
-            </div>
-
             <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-4">
                 <Card padded={false} className="min-w-0 animate-fade-in overflow-hidden xl:col-span-3">
                     <Toolbar>
@@ -374,12 +485,56 @@ export default function SecurityIndex({ report, filters, sources, servers, scann
                             value={filters.show ?? ''}
                             onChange={(show) => apply({ show })}
                             options={[
-                                { value: '', label: t('security.needsAction'), dot: 'red' },
-                                { value: 'listed', label: t('security.listed') },
-                                { value: 'ignored', label: t('security.ignored') },
+                                {
+                                    value: '',
+                                    label: t('security.needsAction'),
+                                    count: report.critical + report.warning,
+                                },
+                                {
+                                    value: 'critical',
+                                    label: t('severity.critical'),
+                                    count: report.critical,
+                                    dot: 'red',
+                                },
+                                {
+                                    value: 'warning',
+                                    label: t('severity.warning'),
+                                    count: report.warning,
+                                    dot: 'amber',
+                                },
+                                {
+                                    value: 'exploited',
+                                    label: t('security.exploited'),
+                                    count: report.exploited,
+                                    dot: 'red',
+                                },
+                                {
+                                    value: 'end_of_life',
+                                    label: t('security.endOfLife'),
+                                    count: report.end_of_life,
+                                    dot: 'violet',
+                                },
+                                { value: 'listed', label: t('security.listed'), count: report.listed, dot: 'gray' },
+                                { value: 'ignored', label: t('security.ignored'), count: report.ignored },
                             ]}
                         />
-                        <div className="ms-auto">
+                        <div className="flex w-full flex-wrap items-center gap-2">
+                            <SearchInput
+                                className="min-w-48 flex-1"
+                                value={search}
+                                onChange={setSearch}
+                                placeholder={t('security.search')}
+                            />
+                            <FilterSelect
+                                label={t('security.kind')}
+                                value={filters.kind ?? ''}
+                                onChange={(kind) => apply({ kind })}
+                            >
+                                <option value="">{t('security.kind.all')}</option>
+                                <option value="app">{t('security.kind.app')}</option>
+                                <option value="software">{t('security.kind.software')}</option>
+                                <option value="system">{t('security.kind.system')}</option>
+                            </FilterSelect>
                             <FilterSelect
                                 label={t('common.server')}
                                 value={filters.server ? String(filters.server) : ''}
@@ -408,10 +563,37 @@ export default function SecurityIndex({ report, filters, sources, servers, scann
                             ))}
                         </ul>
                     )}
-                    {report.total > report.packages.length && (
-                        <p className="border-t border-slate-100 px-6 py-3 text-xs text-slate-500">
-                            {t('security.limited', { n: report.packages.length, total: report.total })}
-                        </p>
+                    {report.pages > 1 && (
+                        <nav
+                            className="flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3"
+                            aria-label={t('security.pages')}
+                        >
+                            <p className="text-xs text-slate-500">
+                                {t('security.pageOf', {
+                                    page: report.page,
+                                    pages: report.pages,
+                                    total: report.total,
+                                })}
+                            </p>
+                            <div className="flex gap-1">
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    disabled={report.page <= 1}
+                                    onClick={() => apply({ page: report.page - 1 })}
+                                >
+                                    {t('common.previous')}
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    disabled={report.page >= report.pages}
+                                    onClick={() => apply({ page: report.page + 1 })}
+                                >
+                                    {t('common.next')}
+                                </button>
+                            </div>
+                        </nav>
                     )}
                 </Card>
                 <div className="min-w-0 space-y-6">

@@ -100,6 +100,8 @@ type Tab = (typeof TABS)[number];
 const visit = { preserveScroll: true, preserveState: true } as const;
 const EVENTS = ['opened', 'heal_succeeded', 'heal_failed', 'resolved'];
 
+const needsAttention = (i: Incident) => i.status === 'open' && !i.ignored_at;
+
 const isProblem = (svc: Service) => svc.present && (svc.state === 'stopped' || svc.state === 'degraded');
 
 /* ------------------------------------------------------------------ header */
@@ -302,7 +304,7 @@ function Overview({
     const t = useT();
     const snap = server.latest;
     const problems = services.filter(isProblem);
-    const open = incidents.filter((i) => i.status === 'open');
+    const open = incidents.filter(needsAttention);
 
     return (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -727,9 +729,7 @@ function ServicesTab({
 
 function IncidentsTab({ server, incidents }: { server: Server; incidents: Incident[] }) {
     const t = useT();
-    const [status, setStatus] = useState<'all' | 'open' | 'resolved'>(
-        incidents.some((i) => i.status === 'open') ? 'open' : 'all',
-    );
+    const [status, setStatus] = useState<'all' | 'open' | 'resolved'>(incidents.some(needsAttention) ? 'open' : 'all');
     const shown = incidents.filter((i) => status === 'all' || i.status === status);
     return (
         <Card padded={false}>
@@ -743,7 +743,7 @@ function IncidentsTab({ server, incidents }: { server: Server; incidents: Incide
                         {
                             value: 'open',
                             label: t('incident.open'),
-                            count: incidents.filter((i) => i.status === 'open').length,
+                            count: incidents.filter(needsAttention).length,
                             dot: 'red',
                         },
                         {
@@ -755,7 +755,7 @@ function IncidentsTab({ server, incidents }: { server: Server; incidents: Incide
                     ]}
                 />
                 <span className="flex-1" />
-                <Link href={`/incidents?server=${server.id}`} className="btn btn-ghost btn-sm">
+                <Link href={`/incidents?status=all&server=${server.id}`} className="btn btn-ghost btn-sm">
                     {t('sv.openAll')}
                     <IconExternal size={13} />
                 </Link>
@@ -1337,7 +1337,7 @@ export default function ServerShow({
     const [chartService, setChartService] = useState(0);
     const svcs = services ?? [];
     const incs = incidents ?? [];
-    const openIncidents = incs.filter((i) => i.status === 'open').length;
+    const openIncidents = incs.filter(needsAttention).length;
     const problems = svcs.filter(isProblem).length;
 
     const showChart = (id: number) => {

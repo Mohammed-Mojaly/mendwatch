@@ -37,6 +37,9 @@ func QueueNotifications(ctx context.Context, incidentID, incidentEventID int64, 
 	if allowed, err := ruleAllows(ctx, inc.Incident, event); err != nil || !allowed {
 		return err
 	}
+	if inc.IgnoredAt != nil {
+		return nil
+	}
 	groups, err := db.Select[int64](ctx, `select server_group_id from server_group_members where server_id = ?`, inc.ServerID)
 	if err != nil {
 		return err

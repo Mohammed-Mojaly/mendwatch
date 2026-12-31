@@ -24,7 +24,7 @@ export function PageHeader({
     children?: ReactNode;
 }) {
     return (
-        <div className="mb-6 animate-fade-in">
+        <div className="relative z-[1] mb-6 animate-fade-in">
             <Head title={title} />
             {back && (
                 <Link
@@ -301,8 +301,11 @@ export function SeverityBadge({ severity }: { severity: string }) {
     return <Badge tone={severityTone(severity)}>{t.dynamic(`severity.${severity}`, severity)}</Badge>;
 }
 
-export function IncidentStatusBadge({ status }: { status: string }) {
+export function IncidentStatusBadge({ status, ignored }: { status: string; ignored?: boolean }) {
     const t = useT();
+    if (ignored && status === 'open') {
+        return <Badge tone="gray">{t('incident.ignored')}</Badge>;
+    }
     return (
         <Badge tone={status === 'open' ? 'red' : 'green'} dot>
             {t.dynamic(`incident.${status}`, status)}

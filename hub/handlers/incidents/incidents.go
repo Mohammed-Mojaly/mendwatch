@@ -22,8 +22,15 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	q := model.Query[models.Incident]().With("server").OrderByRaw("status = 'open' desc").OrderByDesc("last_event_at").OrderByDesc("id")
-	if filters.Status == "open" || filters.Status == "resolved" {
-		q = q.Where("status", "=", filters.Status)
+	switch filters.Status {
+	case "resolved":
+		q = q.Where("status", "=", "resolved")
+	case "ignored":
+		q = q.Where("status", "=", "open").WhereRaw("ignored_at is not null")
+	case "all":
+	default: // what still needs someone
+		filters.Status = ""
+		q = q.Where("status", "=", "open").WhereRaw("ignored_at is null")
 	}
 	if filters.Severity != "" {
 		q = q.Where("severity", "=", filters.Severity)
@@ -45,7 +52,15 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Incidents/Index", inertia.Props{"incidents": page, "filters": filters, "servers": servers})
+	counts, err := db.SelectOne[struct {
+		Open    int64 `json:"open"`
+		Ignored int64 `json:"ignored"`
+	}](r, `select count(*) filter (where ignored_at is null) as open, count(ignored_at) as ignored from incidents
+		where status = 'open' and (? = 0 or server_id = ?) and (? = '' or severity = ?)`, filters.Server, filters.Server, filters.Severity, filters.Severity)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Incidents/Index", inertia.Props{"counts": counts, "incidents": page, "filters": filters, "servers": servers})
 }
 
 func Show(r *web.Request) *web.Response {

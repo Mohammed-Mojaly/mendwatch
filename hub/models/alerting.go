@@ -40,8 +40,12 @@ type Incident struct {
 	OpenedAt    time.Time  `json:"opened_at"`
 	LastEventAt time.Time  `json:"last_event_at"`
 	ResolvedAt  *time.Time `json:"resolved_at"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	// IgnoredAt is set while people silenced an open incident.
+	IgnoredAt *time.Time `json:"ignored_at"`
+	// ClosedByUser is set when a person marked it as fixed.
+	ClosedByUser bool      `json:"closed_by_user" db:",default"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 
 	Server *Server         `json:"server,omitzero" model:"belongs_to"`
 	Events []IncidentEvent `json:"events,omitzero" model:"has_many"`

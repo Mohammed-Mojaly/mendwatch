@@ -175,6 +175,12 @@ export const IconWrench = (p: IconProps) => (
     </Icon>
 );
 
+export const IconDownload = (p: IconProps) => (
+    <Icon {...p}>
+        <path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14" />
+    </Icon>
+);
+
 export const IconSearch = (p: IconProps) => (
     <Icon {...p}>
         <circle cx="11" cy="11" r="6.5" />

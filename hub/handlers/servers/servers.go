@@ -52,7 +52,7 @@ func Index(r *web.Request) *web.Response {
 	stats, err := db.Select[serverStats](r, `select s.id as server_id,
 		(select count(*) from services v where v.server_id = s.id and v.present) as services,
 		(select count(*) from services v where v.server_id = s.id and v.present and v.state in ('stopped', 'degraded')) as services_down,
-		(select count(*) from incidents i where i.server_id = s.id and i.status = 'open') as open_incidents
+		(select count(*) from incidents i where i.server_id = s.id and i.status = 'open' and i.ignored_at is null) as open_incidents
 		from servers s`)
 	if err != nil {
 		return web.Fail(err)

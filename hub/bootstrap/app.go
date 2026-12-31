@@ -112,7 +112,7 @@ func share(r *web.Request) (inertia.Props, error) {
 	var openIncidents, criticalSecurity int64
 	if u := models.CurrentUser(r); u != nil {
 		user = map[string]any{"id": u.ID, "name": u.Name, "email": u.Email}
-		openIncidents, _ = db.SelectOne[int64](r, `select count(*) from incidents where status = 'open'`)
+		openIncidents, _ = db.SelectOne[int64](r, `select count(*) from incidents where status = 'open' and ignored_at is null`)
 		criticalSecurity, _ = db.SelectOne[int64](r, `select count(distinct (target_id, ecosystem, package)) from security_findings
 			where level = 'critical' and not ignored`)
 	}

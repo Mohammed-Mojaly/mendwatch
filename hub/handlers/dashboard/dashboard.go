@@ -19,13 +19,13 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	incidents, err := model.Query[models.Incident]().Where("status", "=", "open").With("server").
+	incidents, err := model.Query[models.Incident]().Where("status", "=", "open").WhereRaw("ignored_at is null").With("server").
 		OrderByRaw("case severity when 'critical' then 0 when 'warning' then 1 else 2 end").OrderByDesc("last_event_at").Limit(20).Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	attention, err := db.Select[models.Server](r, `select s.* from servers s where s.status = 'offline'
-		or exists (select 1 from incidents i where i.server_id = s.id and i.status = 'open')
+		or exists (select 1 from incidents i where i.server_id = s.id and i.status = 'open' and i.ignored_at is null)
 		or exists (select 1 from services v where v.server_id = s.id and v.present and v.state in ('stopped', 'degraded'))
 		order by s.name limit 20`)
 	if err != nil {
@@ -42,8 +42,8 @@ func Show(r *web.Request) *web.Response {
 		Repairs24h        int64 `json:"repairs_24h"`
 	}](r, `select (select count(*) from services where present) as services,
 		(select count(*) from services where present and state in ('stopped', 'degraded')) as services_down,
-		(select count(*) from incidents where status = 'open') as open_incidents,
-		(select count(*) from incidents where status = 'open' and severity = 'critical') as open_critical,
+		(select count(*) from incidents where status = 'open' and ignored_at is null) as open_incidents,
+		(select count(*) from incidents where status = 'open' and ignored_at is null and severity = 'critical') as open_critical,
 		(select count(*) from notification_channels where enabled and not healthy) as unhealthy_channels,
 		(select count(*) from notification_channels where enabled and verified_at is not null) as channels,
 		(select count(*) from rules where enabled) as rules,

@@ -11,11 +11,6 @@ import (
 	"app/actions"
 )
 
-type Filters struct {
-	Show   string `json:"show"`
-	Server int64  `json:"server"`
-}
-
 type source struct {
 	Name        string     `json:"name"`
 	CheckedAt   time.Time  `json:"checked_at"`
@@ -31,16 +26,15 @@ type serverRow struct {
 }
 
 func Index(r *web.Request) *web.Response {
-	filters, err := r.Query[Filters]()
+	filters, err := r.Query[actions.SecurityQuery]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	switch filters.Show {
-	case "", actions.ShowListed, actions.ShowIgnored:
-	default:
+	if !filters.Valid() {
 		return web.Abort(http.StatusNotFound)
 	}
-	report, err := actions.LoadSecurityReport(r, filters.Show, filters.Server)
+	filters.Page = max(1, filters.Page)
+	report, err := actions.LoadSecurityReport(r, filters)
 	if err != nil {
 		return web.Fail(err)
 	}

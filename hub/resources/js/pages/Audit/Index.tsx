@@ -23,6 +23,7 @@ const CATEGORIES = [
     'channel.',
     'binding.',
     'enrollment.',
+    'incident.',
     'security.',
     'settings.',
     'templates.',

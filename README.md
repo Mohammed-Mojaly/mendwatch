@@ -83,6 +83,8 @@ Tested on real servers with each of the panels and platforms above, on Ubuntu 26
 
 It is not a general observability platform: no log search, no app deployment, no web terminal.
 
+**Less noise.** Ignore an open incident to stop its messages until the problem ends, or mark it as fixed, one at a time or many together.
+
 ## Security alerts
 
 Each agent sends the hub a list of installed software with its versions, and sends changes as they happen. Every 15 minutes the hub compares that list with public sources: [OSV](https://osv.dev), [NVD](https://nvd.nist.gov), [Packagist](https://packagist.org), the [CISA list of exploited vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) and [endoflife.date](https://endoflife.date).
@@ -90,6 +92,7 @@ Each agent sends the hub a list of installed software with its versions, and sen
 - **Critical:** rated critical, or already used in attacks. **Warning:** rated high, or a version past (or within 90 days of) its end of support. Anything lower, and distribution packages with no fix to install yet, is only listed on the **Security** page.
 - An alert names the server or project, the installed version and the version that fixes it. It is sent again if the problem gets more serious, and closes by itself after you update.
 - Ignore a package on one server or everywhere; problems published later still alert.
+- Filter by severity, exploited, end of support, project type or server, then **export** what you see: an Excel workbook, JSON, or Markdown with fixing instructions, versions and commands for an AI coding agent.
 
 **What leaves your hub:** package names and versions only, never server or project names. Private Composer and npm packages stay on the server. You can turn the checks off in **Settings**.
 

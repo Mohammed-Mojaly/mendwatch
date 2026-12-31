@@ -1,9 +1,11 @@
 import { Link, router, usePoll } from '@inertiajs/react';
+import { useState } from 'react';
 import { FilterChips, FilterSelect, Toolbar } from '@/components/data';
 import { IconAlert, IconChevron, IconServer } from '@/components/icons';
 import {
     Badge,
     Card,
+    ConfirmButton,
     cx,
     Dot,
     EmptyState,
@@ -21,6 +23,7 @@ interface Props {
     incidents: Paginator<Incident>;
     filters: { status: string; severity: string; server: number };
     servers: { id: number; name: string }[] | null;
+    counts: { open: number; ignored: number };
 }
 
 const accent: Record<Tone, string> = {
@@ -35,7 +38,7 @@ const accent: Record<Tone, string> = {
 
 const SEVERITIES = ['critical', 'warning', 'info'];
 
-export default function IncidentsIndex({ incidents, filters, servers }: Props) {
+export default function IncidentsIndex({ incidents, filters, servers, counts }: Props) {
     const t = useT();
     usePoll(10000);
 
@@ -49,6 +52,16 @@ export default function IncidentsIndex({ incidents, filters, servers }: Props) {
     };
     const filtered = Boolean(filters.status || filters.severity || filters.server);
     const rows = incidents.data ?? [];
+    const [picked, setPicked] = useState<number[]>([]);
+    const selectable = rows.filter((i) => i.status === 'open').map((i) => i.id);
+    const selected = picked.filter((id) => selectable.includes(id));
+    const allPicked = selectable.length > 0 && selected.length === selectable.length;
+    const act = (action: string) =>
+        router.post(
+            '/incident-actions',
+            { action, ids: selected },
+            { preserveScroll: true, preserveState: true, onSuccess: () => setPicked([]) },
+        );
 
     return (
         <>
@@ -65,9 +78,10 @@ export default function IncidentsIndex({ incidents, filters, servers }: Props) {
                         value={filters.status ?? ''}
                         onChange={(status) => apply({ status })}
                         options={[
-                            { value: '', label: t('common.all') },
-                            { value: 'open', label: t('incident.open'), dot: 'red' },
+                            { value: '', label: t('incident.open'), dot: 'red', count: counts.open },
+                            { value: 'ignored', label: t('incident.ignored'), dot: 'gray', count: counts.ignored },
                             { value: 'resolved', label: t('incident.resolved'), dot: 'green' },
+                            { value: 'all', label: t('common.all') },
                         ]}
                     />
                     <span className="hidden h-5 w-px bg-slate-200 sm:block" aria-hidden="true" />
@@ -114,10 +128,45 @@ export default function IncidentsIndex({ incidents, filters, servers }: Props) {
                         )}
                     </div>
                 </Toolbar>
+                {selected.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+                        <span className="me-2 text-sm font-medium text-slate-700">
+                            {t('incidents.selected', { n: selected.length })}
+                        </span>
+                        {filters.status !== 'ignored' && (
+                            <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                title={t('incidents.ignoreHint')}
+                                onClick={() => act('ignore')}
+                            >
+                                {t('incidents.ignore')}
+                            </button>
+                        )}
+                        {(filters.status === 'ignored' || filters.status === 'all') && (
+                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => act('unignore')}>
+                                {t('incidents.unignore')}
+                            </button>
+                        )}
+                        <ConfirmButton
+                            danger={false}
+                            className="btn btn-secondary btn-sm"
+                            title={t('incidents.fixedTitle')}
+                            message={t('incidents.fixedHint')}
+                            confirmLabel={t('incidents.markFixed')}
+                            onConfirm={() => act('resolve')}
+                        >
+                            {t('incidents.markFixed')}
+                        </ConfirmButton>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicked([])}>
+                            {t('common.clear')}
+                        </button>
+                    </div>
+                )}
 
                 {rows.length === 0 ? (
                     <EmptyState
-                        title={filtered ? t('incidents.emptyFiltered') : t('incidents.empty')}
+                        title={filtered ? t('incidents.emptyFiltered') : t('incidents.emptyOpen')}
                         description={filtered ? undefined : t('incidents.emptyHint')}
                         icon={<IconAlert size={22} />}
                     />
@@ -126,7 +175,17 @@ export default function IncidentsIndex({ incidents, filters, servers }: Props) {
                         <table className="table">
                             <thead>
                                 <tr>
-                                    <th className="ps-6!">{t('incidents.incident')}</th>
+                                    <th className="w-8 ps-5! pe-0!">
+                                        <input
+                                            type="checkbox"
+                                            className="size-4 accent-brand-600"
+                                            aria-label={t('incidents.selectAll')}
+                                            checked={allPicked}
+                                            disabled={selectable.length === 0}
+                                            onChange={() => setPicked(allPicked ? [] : selectable)}
+                                        />
+                                    </th>
+                                    <th>{t('incidents.incident')}</th>
                                     <th>{t('common.server')}</th>
                                     <th>{t('common.status')}</th>
                                     <th>{t('incidents.opened')}</th>
@@ -145,12 +204,12 @@ export default function IncidentsIndex({ incidents, filters, servers }: Props) {
                                             key={i.id}
                                             className="group cursor-pointer"
                                             onClick={(e) => {
-                                                if (!(e.target as HTMLElement).closest('a,button')) {
+                                                if (!(e.target as HTMLElement).closest('a,button,input,label')) {
                                                     router.visit(`/incidents/${i.id}`);
                                                 }
                                             }}
                                         >
-                                            <td className="relative max-w-md ps-6!">
+                                            <td className="relative ps-5! pe-0!">
                                                 <span
                                                     className={cx(
                                                         'absolute inset-y-2.5 start-0 w-1 rounded-e-full',
@@ -158,6 +217,23 @@ export default function IncidentsIndex({ incidents, filters, servers }: Props) {
                                                     )}
                                                     aria-hidden="true"
                                                 />
+                                                {open && (
+                                                    <input
+                                                        type="checkbox"
+                                                        className="size-4 accent-brand-600"
+                                                        aria-label={t('incidents.select', { name: i.title })}
+                                                        checked={selected.includes(i.id)}
+                                                        onChange={(e) =>
+                                                            setPicked(
+                                                                e.target.checked
+                                                                    ? [...selected, i.id]
+                                                                    : selected.filter((id) => id !== i.id),
+                                                            )
+                                                        }
+                                                    />
+                                                )}
+                                            </td>
+                                            <td className="max-w-md">
                                                 <div className="flex items-center gap-2">
                                                     <Link
                                                         href={`/incidents/${i.id}`}
@@ -211,7 +287,10 @@ export default function IncidentsIndex({ incidents, filters, servers }: Props) {
                                             </td>
                                             <td>
                                                 <div className="flex flex-wrap gap-1">
-                                                    <IncidentStatusBadge status={i.status} />
+                                                    <IncidentStatusBadge
+                                                        status={i.status}
+                                                        ignored={Boolean(i.ignored_at)}
+                                                    />
                                                     {open && i.heal_state === 'healing' && (
                                                         <Badge tone="blue">{t('heal.healing')}</Badge>
                                                     )}

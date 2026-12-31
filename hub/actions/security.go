@@ -514,6 +514,12 @@ func syncSecurityIncident(ctx context.Context, t *models.SecurityTarget, quiet b
 	severity, summary := open[0].Level, securitySummary(open)
 	switch {
 	case !exists:
+		if len(news) == 0 {
+			waiting, err := markedFixed(ctx, t, rule, now)
+			if err != nil || waiting {
+				return err
+			}
+		}
 		inc, err = db.SelectOne[models.Incident](ctx, `insert into incidents (server_id, service_key, rule_uid, rule_name, kind, severity, status,
 			heal_state, title, summary, opened_at, last_event_at, created_at, updated_at)
 			values (?, '', ?, 'Security', ?, ?, 'open', '', ?, ?, ?, ?, ?, ?) returning *`,
@@ -529,7 +535,8 @@ func syncSecurityIncident(ctx context.Context, t *models.SecurityTarget, quiet b
 		}
 		return nil
 	default:
-		if _, err := db.Exec(ctx, `update incidents set severity = ?, summary = ?, last_event_at = ?, updated_at = ? where id = ?`,
+		// Something new: an ignored incident speaks up again.
+		if _, err := db.Exec(ctx, `update incidents set severity = ?, summary = ?, last_event_at = ?, updated_at = ?, ignored_at = null where id = ?`,
 			severity, summary, now, now, inc.ID); err != nil {
 			return err
 		}
@@ -543,6 +550,25 @@ func syncSecurityIncident(ctx context.Context, t *models.SecurityTarget, quiet b
 		return err
 	}
 	return QueueNotifications(ctx, inc.ID, eventID, alerting.NotifyOpened)
+}
+
+// fixedGrace is how long "marked as fixed" is believed while the server still
+// reports the old version.
+const fixedGrace = 24 * time.Hour
+
+// markedFixed says whether a person closed the target's last incident as fixed
+// and nothing contradicts it yet: the server has not sent this target's
+// software again since, and the grace period is not over.
+func markedFixed(ctx context.Context, t *models.SecurityTarget, rule string, now time.Time) (bool, error) {
+	inc, err := db.SelectOne[models.Incident](ctx, `select * from incidents where server_id = ? and kind = ? and rule_uid = ?
+		order by id desc limit 1`, t.ServerID, KindSecurity, rule)
+	if db.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return inc.ClosedByUser && inc.ResolvedAt != nil && now.Sub(*inc.ResolvedAt) < fixedGrace && !t.UpdatedAt.After(*inc.ResolvedAt), nil
 }
 
 func resolveSecurity(ctx context.Context, inc models.Incident, target, message string, quiet bool) error {

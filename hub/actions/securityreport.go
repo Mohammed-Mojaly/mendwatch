@@ -19,11 +19,31 @@ import (
 	"app/models"
 )
 
-// Which packages the Security page shows; the default is those that need action.
+// Which packages a report holds. The default is those that need action.
 const (
-	ShowListed  = "listed"
-	ShowIgnored = "ignored"
+	ShowCritical  = "critical"
+	ShowWarning   = "warning"
+	ShowExploited = "exploited"
+	ShowEndOfLife = "end_of_life"
+	ShowListed    = "listed"
+	ShowIgnored   = "ignored"
 )
+
+// SecurityQuery selects what a report holds.
+type SecurityQuery struct {
+	Show   string `json:"show"`
+	Server int64  `json:"server"`
+	Kind   string `json:"kind"`   // system, software or app; empty for all
+	Search string `json:"search"` // in package, project, server and advisory names
+	Page   int    `json:"page"`   // from 1; 0 for everything
+}
+
+// Valid reports whether the query names known values.
+func (q SecurityQuery) Valid() bool {
+	shows := []string{"", ShowCritical, ShowWarning, ShowExploited, ShowEndOfLife, ShowListed, ShowIgnored}
+	kinds := []string{"", protocol.TargetSystem, protocol.TargetSoftware, protocol.TargetApp}
+	return slices.Contains(shows, q.Show) && slices.Contains(kinds, q.Kind)
+}
 
 // SecurityPackage is one affected package of one target with all its problems.
 type SecurityPackage struct {
@@ -58,18 +78,22 @@ type SecurityProblem struct {
 
 // SecurityReport is what the Security page shows. Counts are packages.
 type SecurityReport struct {
-	Critical int               `json:"critical"`
-	Warning  int               `json:"warning"`
-	Listed   int               `json:"listed"`
-	Ignored  int               `json:"ignored"`
-	Packages []SecurityPackage `json:"packages"`
-	Total    int               `json:"total"` // before the limit
+	Critical  int               `json:"critical"`
+	Warning   int               `json:"warning"`
+	Exploited int               `json:"exploited"`
+	EndOfLife int               `json:"end_of_life"`
+	Listed    int               `json:"listed"`
+	Ignored   int               `json:"ignored"`
+	Packages  []SecurityPackage `json:"packages"`
+	Total     int               `json:"total"` // on all pages
+	Page      int               `json:"page"`
+	Pages     int               `json:"pages"`
 }
 
-const maxReportPackages = 300
+const reportPageSize = 25
 
 // LoadSecurityReport groups findings by package, worst first.
-func LoadSecurityReport(ctx context.Context, show string, serverID int64) (SecurityReport, error) {
+func LoadSecurityReport(ctx context.Context, q SecurityQuery) (SecurityReport, error) {
 	report := SecurityReport{Packages: []SecurityPackage{}}
 	rows, err := db.Select[struct {
 		models.SecurityFinding
@@ -79,7 +103,7 @@ func LoadSecurityReport(ctx context.Context, show string, serverID int64) (Secur
 		Path       string
 	}](ctx, `select f.*, s.name as server_name, t.name as target_name, t.kind as target_kind, t.path
 		from security_findings f join security_targets t on t.id = f.target_id join servers s on s.id = f.server_id
-		where ? = 0 or f.server_id = ? order by f.id`, serverID, serverID)
+		where (? = 0 or f.server_id = ?) and (? = '' or t.kind = ?) order by f.id`, q.Server, q.Server, q.Kind, q.Kind)
 	if err != nil {
 		return report, err
 	}
@@ -107,26 +131,31 @@ func LoadSecurityReport(ctx context.Context, show string, serverID int64) (Secur
 		g.Findings = append(g.Findings, SecurityProblem{ID: f.ID, Advisory: f.Advisory, Kind: f.Kind, Severity: f.Severity, Exploited: f.Exploited,
 			Title: f.Title, URL: f.URL, PublishedAt: f.PublishedAt})
 	}
+	search := strings.ToLower(strings.TrimSpace(q.Search))
 	for _, k := range order {
 		g := groups[k]
-		bucket := ""
-		switch {
-		case k.ignored:
-			report.Ignored++
-			bucket = ShowIgnored
-		case g.Level == rules.SeverityCritical:
-			report.Critical++
-		case g.Level != "":
-			report.Warning++
-		default:
-			report.Listed++
-			bucket = ShowListed
+		if !g.matches(search) {
+			continue
 		}
-		if bucket != show {
+		action := !k.ignored && g.Level != ""
+		show := false
+		count := func(name string, in bool, n *int) {
+			if in {
+				*n++
+				show = show || q.Show == name
+			}
+		}
+		count(ShowIgnored, k.ignored, &report.Ignored)
+		count(ShowListed, !k.ignored && g.Level == "", &report.Listed)
+		count(ShowCritical, action && g.Level == rules.SeverityCritical, &report.Critical)
+		count(ShowWarning, action && g.Level != rules.SeverityCritical, &report.Warning)
+		count(ShowExploited, action && g.Exploited, &report.Exploited)
+		count(ShowEndOfLife, action && g.EndOfLife, &report.EndOfLife)
+		if !show && !(q.Show == "" && action) {
 			continue
 		}
 		if !g.EndOfLife && g.FixedVersion != "" {
-			g.Command = updateCommand(*g)
+			g.Command = updateCommand(g.TargetKind, g.Path, g.Ecosystem, g.Package)
 		}
 		slices.SortStableFunc(g.Findings, func(a, b SecurityProblem) int {
 			return cmp.Or(cmp.Compare(boolRank(b.Exploited), boolRank(a.Exploited)), cmp.Compare(vulns.SeverityRank(b.Severity), vulns.SeverityRank(a.Severity)))
@@ -140,7 +169,12 @@ func LoadSecurityReport(ctx context.Context, show string, serverID int64) (Secur
 			strings.Compare(a.ServerName, b.ServerName), cmp.Compare(a.TargetID, b.TargetID), strings.Compare(a.Package, b.Package))
 	})
 	report.Total = len(report.Packages)
-	report.Packages = report.Packages[:min(len(report.Packages), maxReportPackages)]
+	report.Pages = max(1, (report.Total+reportPageSize-1)/reportPageSize)
+	if q.Page > 0 {
+		report.Page = min(q.Page, report.Pages)
+		from := (report.Page - 1) * reportPageSize
+		report.Packages = report.Packages[from:min(from+reportPageSize, report.Total)]
+	}
 	return report, nil
 }
 
@@ -149,24 +183,34 @@ var (
 	plainPackage = regexp.MustCompile(`^@?[A-Za-z0-9][A-Za-z0-9._/-]*$`)
 )
 
-// updateCommand suggests how to update a package. Names and paths come from
-// the server, and people paste this into a root shell: anything unusual gets
-// no command instead of a quoted one.
-func updateCommand(p SecurityPackage) string {
+func (g *SecurityPackage) matches(search string) bool {
+	if search == "" {
+		return true
+	}
+	has := func(s string) bool { return strings.Contains(strings.ToLower(s), search) }
+	return has(g.Package) || has(g.TargetName) || has(g.Path) || has(g.ServerName) ||
+		slices.ContainsFunc(g.Findings, func(f SecurityProblem) bool { return has(f.Advisory) || has(f.Title) })
+}
+
+// updateCommand suggests how to update packages of one target. Names and paths
+// come from the server, and people paste this into a root shell: anything
+// unusual gets no command instead of a quoted one.
+func updateCommand(kind, path, ecosystem string, packages ...string) string {
 	switch {
-	case p.TargetKind == protocol.TargetApp:
-		if !plainPath.MatchString(p.Path) || !plainPackage.MatchString(p.Package) {
+	case kind == protocol.TargetApp:
+		if !plainPath.MatchString(path) || slices.ContainsFunc(packages, func(p string) bool { return !plainPackage.MatchString(p) }) {
 			return ""
 		}
-		switch p.Ecosystem {
+		names := strings.Join(packages, " ")
+		switch ecosystem {
 		case "Packagist":
-			return fmt.Sprintf("cd %s && composer update %s --with-dependencies", p.Path, p.Package)
+			return fmt.Sprintf("cd %s && composer update %s --with-dependencies", path, names)
 		case "npm":
-			return fmt.Sprintf("cd %s && npm update %s", p.Path, p.Package)
+			return fmt.Sprintf("cd %s && npm update %s", path, names)
 		}
-	case strings.HasPrefix(p.Ecosystem, "Ubuntu:"), strings.HasPrefix(p.Ecosystem, "Debian:"):
+	case strings.HasPrefix(ecosystem, "Ubuntu:"), strings.HasPrefix(ecosystem, "Debian:"):
 		return "sudo apt update && sudo apt upgrade"
-	case strings.HasPrefix(p.Ecosystem, "AlmaLinux:"), strings.HasPrefix(p.Ecosystem, "Rocky Linux:"):
+	case strings.HasPrefix(ecosystem, "AlmaLinux:"), strings.HasPrefix(ecosystem, "Rocky Linux:"):
 		return "sudo dnf upgrade"
 	}
 	return ""

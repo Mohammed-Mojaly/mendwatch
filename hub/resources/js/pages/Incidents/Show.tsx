@@ -1,4 +1,4 @@
-import { Link, usePoll } from '@inertiajs/react';
+import { Link, router, usePoll } from '@inertiajs/react';
 import { type ComponentType, type ReactNode, useEffect } from 'react';
 import {
     IconActivity,
@@ -17,6 +17,7 @@ import {
 import {
     Badge,
     Card,
+    ConfirmButton,
     cx,
     EmptyState,
     IncidentStatusBadge,
@@ -158,6 +159,8 @@ export default function IncidentShow({ incident, events, deliveries, processes }
         }
     }, [open, polling, start, stop]);
 
+    const act = (action: string) =>
+        router.post('/incident-actions', { action, ids: [incident.id] }, { preserveScroll: true });
     const list = events ?? [];
     const sent = deliveries ?? [];
     const opened = incident.opened_at;
@@ -174,10 +177,34 @@ export default function IncidentShow({ incident, events, deliveries, processes }
                 back={{ href: '/incidents', label: t('nav.incidents') }}
                 description={incident.summary || undefined}
                 icon={<IconAlert size={20} />}
+                actions={
+                    open && (
+                        <>
+                            <button
+                                type="button"
+                                className="btn btn-secondary"
+                                title={incident.ignored_at ? undefined : t('incidents.ignoreHint')}
+                                onClick={() => act(incident.ignored_at ? 'unignore' : 'ignore')}
+                            >
+                                {incident.ignored_at ? t('incidents.unignore') : t('incidents.ignore')}
+                            </button>
+                            <ConfirmButton
+                                danger={false}
+                                title={t('incidents.fixedTitle')}
+                                message={t('incidents.fixedHint')}
+                                confirmLabel={t('incidents.markFixed')}
+                                onConfirm={() => act('resolve')}
+                            >
+                                <IconCheck size={16} />
+                                {t('incidents.markFixed')}
+                            </ConfirmButton>
+                        </>
+                    )
+                }
             >
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                     <SeverityBadge severity={incident.severity} />
-                    <IncidentStatusBadge status={incident.status} />
+                    <IncidentStatusBadge status={incident.status} ignored={Boolean(incident.ignored_at)} />
                     {incident.heal_state && (
                         <Badge tone={healTone(incident.heal_state)}>
                             {t.dynamic(`heal.${incident.heal_state}`, incident.heal_state)}
@@ -470,7 +497,7 @@ export default function IncidentShow({ incident, events, deliveries, processes }
                             </Row>
                         </dl>
                         <Link
-                            href={`/incidents?server=${incident.server_id}`}
+                            href={`/incidents?status=all&server=${incident.server_id}`}
                             className="mt-3 flex items-center justify-between rounded-lg px-1 py-1.5 text-xs font-medium text-brand-700 hover:text-brand-800"
                         >
                             {t('incidents.moreOnServer')}

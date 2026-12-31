@@ -15,12 +15,14 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/enrollments"
 	"app/handlers/groups"
+	"app/handlers/incidentactions"
 	"app/handlers/incidents"
 	"app/handlers/notificationtemplates"
 	"app/handlers/passwords"
 	"app/handlers/rescans"
 	"app/handlers/rules"
 	"app/handlers/security"
+	"app/handlers/securityexports"
 	"app/handlers/securityignores"
 	"app/handlers/securityscans"
 	"app/handlers/servermaintenance"
@@ -71,8 +73,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/telegram-chats", telegramchats.Store).Name("telegram-chats")
 
 		route.Resource("incidents", routing.Resource{Index: incidents.Index, Show: incidents.Show})
+		route.Post("/incident-actions", incidentactions.Store).Name("incidents.actions")
 
 		route.Get("/security", security.Index).Name("security")
+		route.Get("/security/export", securityexports.Show).Name("security.export")
 		route.Post("/security/scans", securityscans.Store).Name("security.scans")
 		route.Post("/security/ignores", securityignores.Store).Name("security.ignores")
 		route.Delete("/security/ignores/{finding}", securityignores.Destroy).Name("security.ignores.destroy")

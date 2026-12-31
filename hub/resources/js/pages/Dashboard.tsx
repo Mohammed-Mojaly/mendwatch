@@ -291,7 +291,7 @@ export default function Dashboard({ counts, totals, incidents, attention, fleet 
                         <Tile
                             label={t('dash.openIncidents')}
                             value={totals.open_incidents}
-                            href="/incidents?status=open"
+                            href="/incidents"
                             tone={totals.open_incidents > 0 ? 'bad' : 'good'}
                             icon={<IconAlert size={17} />}
                             sub={
@@ -369,7 +369,7 @@ export default function Dashboard({ counts, totals, incidents, attention, fleet 
                             title={t('dash.openIncidents')}
                             padded={false}
                             actions={
-                                <Link href="/incidents?status=open" className="link text-xs">
+                                <Link href="/incidents" className="link text-xs">
                                     {t('dash.viewAll')}
                                 </Link>
                             }

@@ -175,6 +175,9 @@ export interface Incident {
     opened_at: string;
     last_event_at: string;
     resolved_at: string | null;
+    /** Set while people silenced an open incident. */
+    ignored_at: string | null;
+    closed_by_user: boolean;
     created_at: string;
     updated_at: string;
     server?: Server;
